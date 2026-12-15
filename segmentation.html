@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#f4f6fa" />
+<title>Sarvam Vision Lab</title>
+<style>
+  :root {
+    --bg:#f4f6fa; --panel:#ffffff; --line:#dfe3ec; --txt:#1c2333; --mut:#667085;
+    --acc:#3b6ef6; --ok:#1a9e6e; --err:#d6455d; --field:#fbfcfe; --chip:#eef1f7;
+  }
+  *, *::before, *::after { box-sizing:border-box; min-width:0; max-width:100%; }
+  html { -webkit-text-size-adjust:100%; text-size-adjust:100%; overflow-x:hidden; }
+  body {
+    margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    background:var(--bg); color:var(--txt); min-height:100dvh;
+    overflow-x:hidden; position:relative;
+  }
+  img { max-width:100%; height:auto; display:block; }
+
+  .wrap {
+    max-width:1100px; margin:0 auto; width:100%;
+    padding:24px; padding-left:max(24px, env(safe-area-inset-left));
+    padding-right:max(24px, env(safe-area-inset-right));
+  }
+  h1 { font-size:20px; margin:0 0 4px; line-height:1.25; }
+  .sub { color:var(--mut); font-size:13px; margin-bottom:20px; line-height:1.45; }
+
+  .grid {
+    display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:16px; width:100%;
+  }
+  .card {
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:16px; box-shadow:0 1px 2px rgba(16,24,40,.06);
+    width:100%; overflow:hidden;
+  }
+  label {
+    display:block; font-size:12px; color:var(--mut); margin:10px 0 5px;
+    text-transform:uppercase; letter-spacing:.04em;
+  }
+  input[type=text], input[type=number], select, textarea {
+    display:block; width:100%; background:var(--field); border:1px solid var(--line);
+    color:var(--txt); border-radius:8px; padding:10px; font-size:14px;
+    font-family:inherit; min-height:44px;
+  }
+  /* TEXTAREA: kill intrinsic sizing completely */
+  textarea {
+    min-height:130px; max-height:340px;
+    resize:none;                      /* resize handle was the visible overflow */
+    line-height:1.5;
+    white-space:pre-wrap;
+    overflow-wrap:anywhere;
+    word-break:break-word;
+    overflow-x:hidden;                /* never scroll sideways inside */
+    overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+    field-sizing:content;             /* Chrome 123+; harmless elsewhere */
+  }
+  .row { display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; width:100%; }
+  .ctl-thinking { flex:2 1 140px; }
+  .ctl-max { flex:1 1 90px; }
+
+  .uploads { display:flex; gap:12px; flex-wrap:wrap; width:100%; }
+  .slot {
+    position:relative; border:1px dashed var(--line); border-radius:10px;
+    padding:12px 10px; text-align:center; cursor:pointer;
+    flex:1 1 160px; min-height:104px; background:var(--field); overflow:hidden;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .slot input[type=file] { display:none; }
+  .slot .cap { font-size:11px; color:var(--mut); }
+  .slot .tap {
+    display:inline-block; margin-top:8px; padding:9px 14px; background:var(--chip);
+    border:1px solid var(--line); border-radius:8px; font-size:13px; color:var(--txt);
+  }
+  .slot .fname { font-size:11px; color:var(--ok); margin-top:6px; overflow-wrap:anywhere; word-break:break-all; }
+  .slot .prev { margin-top:8px; overflow:hidden; }
+  .slot img { max-width:100%; max-height:140px; border-radius:6px; margin:0 auto; }
+  .slot .clear {
+    position:absolute; top:6px; right:6px; width:32px; height:32px; border-radius:50%;
+    border:1px solid var(--line); background:#fff; color:var(--err); font-size:16px;
+    line-height:1; cursor:pointer; padding:0; display:none;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .slot.has-img .clear { display:block; }
+
+  button {
+    background:var(--acc); color:#fff; border:0; border-radius:8px; padding:12px 18px;
+    font-size:14px; font-weight:600; cursor:pointer; min-height:44px;
+    -webkit-tap-highlight-color:transparent;
+  }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--txt); }
+  .btnrow { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; width:100%; }
+  .btnrow #go { flex:1 1 100%; }
+
+  .status { font-size:13px; margin-top:10px; min-height:18px; overflow-wrap:anywhere; line-height:1.4; }
+  .status.ok { color:var(--ok); }
+  .status.err { color:var(--err); }
+  .status.run { color:var(--mut); }
+
+  pre {
+    background:var(--field); border:1px solid var(--line); border-radius:8px;
+    padding:12px; overflow:auto; width:100%; font-size:12.5px; line-height:1.5;
+    max-height:420px; white-space:pre-wrap; overflow-wrap:anywhere;
+    word-break:break-word; color:var(--txt); -webkit-overflow-scrolling:touch;
+  }
+
+  .tabs {
+    display:flex; gap:6px; margin-bottom:10px; align-items:center;
+    width:100%; flex-wrap:wrap; padding-bottom:2px;
+  }
+  .tab {
+    flex:0 0 auto; font-size:12px; padding:8px 12px; border-radius:7px;
+    cursor:pointer; border:1px solid var(--line); color:var(--mut);
+    background:var(--field); white-space:nowrap;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .tab.active { background:var(--acc); color:#fff; border-color:var(--acc); }
+  #copyout { flex:0 0 auto; margin-left:auto; padding:8px 14px; font-size:12px; min-height:0; }
+  .hint { font-size:11.5px; color:var(--mut); margin-top:6px; overflow-wrap:anywhere; line-height:1.4; }
+
+  @media (max-width: 900px){
+    .wrap {
+      padding:12px;
+      padding-left:max(12px, env(safe-area-inset-left));
+      padding-right:max(12px, env(safe-area-inset-right));
+    }
+    .grid { grid-template-columns:minmax(0,1fr); gap:12px; }
+    .card { padding:14px; }
+    input[type=text], input[type=number], select, textarea { font-size:16px; }
+    .uploads { flex-direction:column; }
+    .slot { flex:none; width:100%; min-height:120px; }
+    .slot img { max-height:180px; }
+    .ctl-thinking, .ctl-max { flex:1 1 100%; }
+    .row { gap:8px; }
+    pre { max-height:340px; font-size:12px; padding:10px; }
+    .tab { font-size:12.5px; padding:9px 12px; }
+    #copyout { margin-left:0; flex:1 1 100%; padding:10px 14px; min-height:44px; }
+    .slot .tap { padding:10px 16px; }
+    textarea { max-height:45vh; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Sarvam Vision Lab</h1>
+  <div class="sub">Upload one or two images, write a prompt, call Sarvam Chat Completions V2. Settings save automatically in this browser.</div>
+
+  <div class="grid">
+    <div class="card">
+      <label for="apikey">API key</label>
+      <input type="text" id="apikey" placeholder="YOUR_SARVAM_API_KEY (saved on this device)" spellcheck="false" autocomplete="off" />
+
+      <label for="model">Model</label>
+      <select id="model">
+        <option value="deepseekv4.1-flash-1017" selected>deepseekv4.1-flash-1017 (image ✓)</option>
+        <option value="gemma4">gemma4 (image ✓)</option>
+        <option value="glm5.3-flash">glm5.3-flash (image ✓)</option>
+        <option value="kimi-k3.1-pro">kimi-k3.1-pro (image+video ✓)</option>
+        <option value="qwen38-27b">qwen38-27b (image ✓)</option>
+        <option value="sarvam-105b">sarvam-105b (text only)</option>
+      </select>
+
+      <label>Images (full illustration + optional part sheet)</label>
+      <div class="uploads">
+        <div class="slot" id="slot0">
+          <div class="cap">Image 1 — full</div>
+          <input type="file" accept="image/*" data-slot="0" />
+          <div class="tap">Tap to choose</div>
+          <div class="prev"></div>
+          <div class="fname"></div>
+          <button class="clear" type="button" title="Remove">×</button>
+        </div>
+        <div class="slot" id="slot1">
+          <div class="cap">Image 2 — parts sheet</div>
+          <input type="file" accept="image/*" data-slot="1" />
+          <div class="tap">Tap to choose</div>
+          <div class="prev"></div>
+          <div class="fname"></div>
+          <button class="clear" type="button" title="Remove">×</button>
+        </div>
+      </div>
+
+      <label for="prompt">Prompt</label>
+      <textarea id="prompt" placeholder="Type or paste your prompt here… (saved automatically)" spellcheck="false"></textarea>
+
+      <div class="row" style="margin-top:12px;">
+        <div class="ctl-thinking"><label for="reasoning">thinking (reasoning_effort)</label>
+          <select id="reasoning"><option value="none" selected>none (fastest, clean JSON)</option><option value="low">low</option><option value="high">high</option><option value="max">max</option></select></div>
+        <div class="ctl-max"><label for="maxtok">max_tokens</label><input type="number" id="maxtok" value="4096" min="1" inputmode="numeric" /></div>
+      </div>
+
+      <div class="btnrow">
+        <button id="go" type="button">Run</button>
+      </div>
+      <div class="status" id="status"></div>
+    </div>
+
+    <div class="card">
+      <div class="tabs">
+        <div class="tab active" data-tab="parsed">Parsed JSON</div>
+        <div class="tab" data-tab="raw">Raw response</div>
+        <div class="tab" data-tab="req">Request sent</div>
+        <button class="ghost" id="copyout" type="button">Copy</button>
+      </div>
+      <pre id="out">Results will appear here.</pre>
+      <div class="hint" id="meta"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const ENDPOINT = "https://api.sarvam.ai/v2/chat/completions";
+const LS_KEY = "sarvam_lab_settings_v1";
+const TEMPERATURE = 1;
+const images = [null, null];
+
+function setStatus(msg, cls) {
+  const s = document.getElementById('status');
+  s.textContent = msg;
+  s.className = 'status ' + (cls || '');
+}
+const safeHeader = s => s.replace(/[^\x20-\x7E]/g, '').trim();
+
+function extractArray(str) {
+  let s = (str || '').trim();
+  s = s.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+  try {
+    const p = JSON.parse(s);
+    if (Array.isArray(p)) return p;
+    if (p && typeof p === 'object') {
+      for (const k of ['data', 'response', 'parts', 'items', 'result'])
+        if (Array.isArray(p[k])) return p[k];
+    }
+  } catch {}
+  const i = s.indexOf('['), j = s.lastIndexOf(']');
+  if (i !== -1 && j > i) { try { return JSON.parse(s.slice(i, j + 1)); } catch {} }
+  return null;
+}
+
+// ---------- HARD WIDTH GUARD ----------
+// Clamps any element whose scrollWidth exceeds its parent so the page can never pan sideways.
+function clampWidths() {
+  const vw = document.documentElement.clientWidth;
+  document.querySelectorAll('.wrap, .grid, .card, .uploads, .row, .tabs, textarea, pre, input, select').forEach(el => {
+    el.style.width = '';
+    const parent = el.parentElement;
+    const pw = parent ? parent.clientWidth : vw;
+    if (el.scrollWidth > pw) el.style.maxWidth = pw + 'px';
+  });
+}
+window.addEventListener('resize', clampWidths, { passive:true });
+window.addEventListener('orientationchange', () => setTimeout(clampWidths, 250));
+document.addEventListener('DOMContentLoaded', clampWidths);
+setTimeout(clampWidths, 300);
+
+// ---------- settings persistence ----------
+const F = {
+  apikey:    document.getElementById('apikey'),
+  model:     document.getElementById('model'),
+  prompt:    document.getElementById('prompt'),
+  reasoning: document.getElementById('reasoning'),
+  maxtok:    document.getElementById('maxtok'),
+};
+function saveSettings() {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify({
+      apikey: F.apikey.value, model: F.model.value, prompt: F.prompt.value,
+      reasoning: F.reasoning.value, maxtok: F.maxtok.value,
+    }));
+  } catch {}
+}
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+    if (!s) return;
+    if (typeof s.apikey    === 'string') F.apikey.value    = s.apikey;
+    if (typeof s.model     === 'string') F.model.value     = s.model;
+    if (typeof s.prompt    === 'string') F.prompt.value    = s.prompt;
+    if (typeof s.reasoning === 'string') F.reasoning.value = s.reasoning;
+    if (s.maxtok) F.maxtok.value = s.maxtok;
+  } catch {}
+}
+Object.values(F).forEach(el => {
+  el.addEventListener('input',  saveSettings);
+  el.addEventListener('change', saveSettings);
+});
+loadSettings();
+// Trigger clamp after prompt text is restored
+setTimeout(clampWidths, 500);
+
+// ---------- upload slots ----------
+document.querySelectorAll('.slot').forEach(slot => {
+  const inp   = slot.querySelector('input[type=file]');
+  const prev  = slot.querySelector('.prev');
+  const fname = slot.querySelector('.fname');
+  const clr   = slot.querySelector('.clear');
+  const slotNo = +inp.dataset.slot;
+  slot.addEventListener('click', e => {
+    if (e.target.closest('.clear')) return;
+    inp.click();
+  });
+  inp.addEventListener('change', () => {
+    const f = inp.files[0]; if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      images[slotNo] = { dataUrl: reader.result };
+      prev.innerHTML = `<img src="${reader.result}" alt="preview"/>`;
+      fname.textContent = f.name;
+      slot.classList.add('has-img');
+      clampWidths();
+    };
+    reader.readAsDataURL(f);
+  });
+  clr.addEventListener('click', e => {
+    e.stopPropagation();
+    images[slotNo] = null; inp.value = '';
+    prev.innerHTML = ''; fname.textContent = '';
+    slot.classList.remove('has-img');
+  });
+});
+
+// ---------- tabs + copy ----------
+let activeTab = "parsed", lastResult = {};
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  t.classList.add('active'); activeTab = t.dataset.tab; render();
+}));
+function render() {
+  const out = document.getElementById('out');
+  if (activeTab === 'parsed') out.textContent = lastResult.parsed ?? '—';
+  else if (activeTab === 'raw') out.textContent = lastResult.raw ?? '—';
+  else out.textContent = lastResult.req ?? '—';
+  clampWidths();
+}
+document.getElementById('copyout').onclick = async () => {
+  const txt = document.getElementById('out').textContent;
+  try { await navigator.clipboard.writeText(txt); setStatus('Output copied.', 'ok'); }
+  catch {
+    const t = document.createElement('textarea');
+    t.value = txt; document.body.appendChild(t); t.select();
+    document.execCommand('copy'); t.remove();
+    setStatus('Output copied (fallback).', 'ok');
+  }
+};
+
+// ---------- main call ----------
+document.getElementById('go').onclick = async () => {
+  const key = safeHeader(F.apikey.value);
+  if (!key) return setStatus('Enter your API key.', 'err');
+  if (!F.prompt.value.trim()) return setStatus('Prompt is empty.', 'err');
+  if (!images[0] && !images[1]) return setStatus('Upload at least one image.', 'err');
+  saveSettings();
+
+  const content = [{ type: "text", text: F.prompt.value }];
+  images.forEach(im => { if (im) content.push({ type: "image_url", image_url: { url: im.dataUrl } }); });
+
+  const body = {
+    model: F.model.value,
+    messages: [{ role: "user", content }],
+    temperature: TEMPERATURE,
+    max_tokens: parseInt(F.maxtok.value, 10),
+    reasoning_effort: F.reasoning.value,
+    stream: false,
+  };
+
+  lastResult = {
+    req: JSON.stringify({ ...body, messages: [{ role: "user",
+      content: content.map(c => c.type === 'text' ? c : { type: 'image_url', image_url: { url: c.image_url.url.slice(0, 40) + '…[base64]' } }) }] }, null, 2),
+    raw: '…', parsed: '…'
+  };
+  document.getElementById('meta').textContent = '';
+  render();
+
+  const btn = document.getElementById('go'); btn.disabled = true;
+  setStatus('Calling Sarvam…', 'run');
+  const t0 = performance.now();
+
+  try {
+    const res = await fetch(ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "api-subscription-key": key },
+      body: JSON.stringify(body),
+    });
+    const txt = await res.text();
+    const dt = ((performance.now() - t0) / 1000).toFixed(1);
+    lastResult.raw = txt;
+
+    if (!res.ok) {
+      lastResult.parsed = txt;
+      setStatus(`HTTP ${res.status} (${dt}s)`, 'err');
+    } else {
+      const json = JSON.parse(txt);
+      const msg = json.choices?.[0]?.message ?? {};
+      const contentStr = msg.content ?? '(empty — reasoning may have consumed max_tokens; raise it or keep thinking=none)';
+      const arr = extractArray(contentStr);
+      lastResult.parsed = arr ? JSON.stringify(arr, null, 2) : contentStr;
+      const u = json.usage ?? {};
+      document.getElementById('meta').textContent =
+        `model=${json.model} · ${dt}s · parts=${arr ? arr.length : '?'} · tokens: prompt=${u.prompt_tokens ?? '?'} completion=${u.completion_tokens ?? '?'}`;
+      setStatus(arr ? `Done in ${dt}s` : `Done in ${dt}s (could not parse an array — check Raw)`, arr ? 'ok' : 'err');
+    }
+  } catch (err) {
+    lastResult.parsed = String(err);
+    setStatus('Request failed: ' + err.message, 'err');
+  } finally {
+    btn.disabled = false; render();
+  }
+};
+</script>
+</body>
+</html>
