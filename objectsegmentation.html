@@ -316,38 +316,17 @@ toggleBlue.addEventListener('change', () => { commitBox.style.display = toggleBl
 function updateArea(el, w, h) { el.textContent = ((w * h) / 100).toFixed(1) + '%'; }
 
 // --- VOCABULARY CONFIGURATION ---
-// IMPORTANT: LimeWire share links are HTML pages, not direct file downloads.
-// For direct fetching to work, use a "Raw" URL from GitHub Gist or GitHub Repository.
-// Example: https://raw.githubusercontent.com/username/repo/main/vocabulary.json
-const VOCABULARY_URL = "https://limewire.com/d/qGkcj#sitR9o8XsL";
+// GitHub Gist Raw URL - Direct JSON file access, CORS-enabled
+const VOCABULARY_URL = "https://gist.githubusercontent.com/devendergarg/7f7e7a6340591660fbf5a9d6e535caf2/raw";
 
 const DEFAULT_VOCABULARY = {
   "Animals - Mammals": ["Cat", "Dog", "Lion", "Tiger", "Bear", "Elephant", "Horse", "Cow", "Sheep", "Pig", "Rabbit", "Fox", "Wolf", "Deer", "Monkey", "Giraffe", "Zebra", "Kangaroo", "Panda", "Squirrel"],
   "Animals - Birds": ["Eagle", "Parrot", "Penguin", "Owl", "Duck", "Chicken", "Crow", "Pigeon", "Swan", "Flamingo", "Peacock", "Sparrow", "Hawk", "Falcon", "Robin", "Cardinal", "Canary", "Ostrich", "Turkey", "Goose"],
-  "Animals - Reptiles & Amphibians": ["Snake", "Lizard", "Turtle", "Crocodile", "Chameleon", "Iguana", "Frog", "Toad", "Salamander", "Gecko", "Alligator", "Komodo Dragon", "Tortoise"],
-  "Animals - Fish & Marine": ["Salmon", "Shark", "Goldfish", "Tuna", "Clownfish", "Trout", "Whale", "Dolphin", "Octopus", "Jellyfish", "Crab", "Lobster", "Shrimp", "Seahorse", "Stingray"],
-  "Animals - Insects & Bugs": ["Butterfly", "Bee", "Ant", "Beetle", "Dragonfly", "Mosquito", "Ladybug", "Spider", "Fly", "Moth", "Grasshopper", "Caterpillar", "Cockroach"],
   "Food - Fruits": ["Apple", "Banana", "Orange", "Strawberry", "Grape", "Watermelon", "Mango", "Pineapple", "Lemon", "Peach", "Pear", "Cherry", "Blueberry", "Raspberry", "Avocado"],
   "Food - Vegetables": ["Carrot", "Potato", "Tomato", "Broccoli", "Onion", "Pepper", "Corn", "Cucumber", "Lettuce", "Spinach", "Mushroom", "Garlic", "Pumpkin", "Eggplant", "Cabbage"],
-  "Food - Meat & Dairy": ["Chicken", "Beef", "Pork", "Lamb", "Bacon", "Sausage", "Steak", "Egg", "Milk", "Cheese", "Butter", "Yogurt", "Ice Cream"],
-  "Food - Baked & Drinks": ["Bread", "Bagel", "Croissant", "Donut", "Cookie", "Cake", "Pizza", "Burger", "Sandwich", "Pasta", "Rice", "Coffee", "Tea", "Juice", "Soda", "Beer", "Wine"],
   "Household - Furniture": ["Sofa", "Bed", "Table", "Chair", "Desk", "Cabinet", "Shelf", "Dresser", "Nightstand", "Bookshelf", "Wardrobe", "Lamp", "Rug", "Curtain", "Mirror"],
-  "Household - Kitchen": ["Frying Pan", "Knife", "Fork", "Spoon", "Plate", "Bowl", "Cup", "Blender", "Toaster", "Microwave", "Oven", "Refrigerator", "Sink", "Cutting Board", "Pot"],
-  "Household - Cleaning & Bath": ["Broom", "Mop", "Vacuum", "Toilet", "Bathtub", "Shower", "Towel", "Soap", "Toothbrush", "Washing Machine", "Iron", "Trash Can"],
-  "Tools & Hardware": ["Hammer", "Screwdriver", "Wrench", "Pliers", "Saw", "Drill", "Axe", "Shovel", "Ladder", "Tape Measure", "Nail", "Bolt", "Screw", "Paintbrush", "Roller"],
-  "Electronics & Tech": ["Smartphone", "Laptop", "Computer", "Camera", "Headphones", "Television", "Printer", "Tablet", "Smartwatch", "Speaker", "Microphone", "Router", "Monitor", "Keyboard", "Mouse"],
   "Vehicles - Road": ["Car", "Truck", "Bus", "Motorcycle", "Bicycle", "Taxi", "Ambulance", "Fire Truck", "Van", "Scooter", "Tractor", "Skateboard"],
-  "Vehicles - Air & Water": ["Airplane", "Helicopter", "Drone", "Boat", "Ship", "Yacht", "Canoe", "Kayak", "Submarine", "Surfboard", "Hot Air Balloon", "Rocket"],
-  "Vehicles - Rail": ["Train", "Subway", "Tram", "Locomotive", "Railcar"],
-  "Clothing & Accessories": ["T-shirt", "Jeans", "Dress", "Jacket", "Shoes", "Hat", "Coat", "Socks", "Gloves", "Scarf", "Tie", "Belt", "Watch", "Sunglasses", "Backpack", "Handbag", "Umbrella"],
-  "Nature - Plants & Trees": ["Tree", "Flower", "Grass", "Bush", "Cactus", "Palm Tree", "Oak Tree", "Pine Tree", "Rose", "Sunflower", "Tulip", "Mushroom", "Leaf", "Branch"],
-  "Nature - Landscapes & Weather": ["Mountain", "River", "Ocean", "Forest", "Desert", "Beach", "Lake", "Waterfall", "Canyon", "Valley", "Cloud", "Rain", "Snow", "Sun", "Moon", "Rainbow", "Lightning"],
-  "Buildings & Places": ["House", "Skyscraper", "School", "Hospital", "Church", "Bridge", "Road", "Street", "Park", "Stadium", "Airport", "Train Station", "Castle", "Tent", "Garage", "Warehouse"],
-  "People & Jobs": ["Doctor", "Teacher", "Police Officer", "Firefighter", "Chef", "Farmer", "Pilot", "Artist", "Musician", "Athlete", "Construction Worker", "Scientist", "Baby", "Child", "Elderly Person"],
-  "Sports & Toys": ["Football", "Basketball", "Tennis Racket", "Baseball Bat", "Golf Club", "Bicycle Helmet", "Dumbbell", "Yoga Mat", "Surfboard", "Soccer Ball", "Doll", "Teddy Bear", "Lego", "Puzzle", "Kite"],
-  "Office & School": ["Pen", "Pencil", "Notebook", "Book", "Scissors", "Ruler", "Calculator", "Backpack", "Folder", "Stapler", "Paper Clip", "Whiteboard", "Globe", "Microscope"],
-  "Musical Instruments": ["Guitar", "Piano", "Drum", "Violin", "Flute", "Trumpet", "Saxophone", "Harp", "Cello", "Ukulele", "Microphone", "Headphones"],
-  "Shapes & Materials": ["Circle", "Square", "Triangle", "Star", "Heart", "Cube", "Sphere", "Cylinder", "Wood", "Metal", "Glass", "Plastic", "Stone", "Brick", "Fabric", "Paper"]
+  "Electronics & Tech": ["Smartphone", "Laptop", "Computer", "Camera", "Headphones", "Television", "Printer", "Tablet", "Smartwatch", "Speaker", "Microphone", "Router", "Monitor", "Keyboard", "Mouse"]
 };
 
 let currentVocabulary = { ...DEFAULT_VOCABULARY };
@@ -379,21 +358,18 @@ discoverBtn.addEventListener('click', async () => {
   runPass1();
 });
 
-// Detailed error classification for fetch failures
 function classifyFetchError(error) {
   const msg = error?.message || String(error);
   
-  // CORS errors show as "Failed to fetch" with no additional details
   if (msg === 'Failed to fetch' || msg.includes('NetworkError')) {
     return {
       type: 'CORS',
       title: 'CORS Blocked by Browser',
-      detail: 'The browser blocked the download because the server (limewire.com) does not allow cross-origin requests from your app. This is a security feature, not a bug.',
-      suggestion: 'Host the vocabulary file on a server that allows CORS (like GitHub Gist raw URLs), or keep using the backup list.'
+      detail: 'The browser blocked the download because the server does not allow cross-origin requests from your app.',
+      suggestion: 'Check if the URL is correct and points to a direct file (not a web page).'
     };
   }
   
-  // HTTP errors (404, 500, etc.)
   if (msg.includes('HTTP') || msg.includes('status')) {
     const match = msg.match(/HTTP (\d+)/);
     const code = match ? match[1] : 'unknown';
@@ -411,7 +387,6 @@ function classifyFetchError(error) {
     };
   }
   
-  // Timeout
   if (msg.includes('timeout') || msg.includes('Timeout')) {
     return {
       type: 'TIMEOUT',
@@ -421,7 +396,6 @@ function classifyFetchError(error) {
     };
   }
   
-  // Generic
   return {
     type: 'UNKNOWN',
     title: 'Download Failed',
@@ -431,14 +405,14 @@ function classifyFetchError(error) {
 }
 
 async function loadVocabulary() {
-  funnelStatus.textContent = 'Loading vocabulary...';
+  funnelStatus.textContent = 'Loading vocabulary from GitHub Gist...';
   funnelError.style.display = 'none';
   funnelInfo.style.display = 'none';
   vocabularyLoadError = null;
   
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
     
     const response = await fetch(VOCABULARY_URL, { signal: controller.signal });
     clearTimeout(timeoutId);
@@ -449,15 +423,21 @@ async function loadVocabulary() {
     
     const text = await response.text();
     
-    // Check if we got actual file content (not an HTML page)
-    if (text.length > 1000 && !text.includes('<!DOCTYPE html>') && !text.includes('<html')) {
-      funnelStatus.textContent = '✓ Vocabulary loaded from URL';
-      isUsingBackup = false;
-      funnelInfo.innerHTML = `<strong>✓ Loaded from URL</strong><br>Using full vocabulary from ${VOCABULARY_URL}`;
-      funnelInfo.style.display = 'block';
-      return;
-    } else {
-      throw new Error('URL returned an HTML page instead of a text file. LimeWire share links are web pages, not direct file downloads.');
+    // Check if we got valid JSON
+    try {
+      const parsed = JSON.parse(text);
+      if (typeof parsed === 'object' && parsed !== null && Object.keys(parsed).length > 0) {
+        currentVocabulary = parsed;
+        isUsingBackup = false;
+        funnelStatus.textContent = `✓ Loaded ${Object.keys(parsed).length} categories from GitHub Gist`;
+        funnelInfo.innerHTML = `<strong>✓ Loaded from GitHub Gist</strong><br>${Object.keys(parsed).length} categories with ${Object.values(parsed).reduce((sum, arr) => sum + arr.length, 0)} total items`;
+        funnelInfo.style.display = 'block';
+        return;
+      } else {
+        throw new Error('Invalid JSON structure');
+      }
+    } catch (parseErr) {
+      throw new Error('URL did not return valid JSON. Make sure the Gist contains a JSON file.');
     }
   } catch (e) {
     const classified = classifyFetchError(e);
@@ -483,7 +463,6 @@ funnelCancel.addEventListener('click', () => {
 });
 
 funnelBack.addEventListener('click', () => {
-  // Go back to Pass 1 without re-clicking Auto-Detect
   if (funnelState.step === 2) {
     funnelState.subCategory = null;
     runPass1();
@@ -520,7 +499,7 @@ async function runPass1() {
 async function runPass2(subCategory) {
   funnelState.step = 2;
   funnelStep.textContent = `Step 2: Select Specific Object (${subCategory})`;
-  funnelBack.style.display = 'block'; // Show back button to return to Pass 1
+  funnelBack.style.display = 'block';
   funnelGrid.innerHTML = '<div style="text-align:center; padding:20px; color:#6b7280;">Analyzing image for specific objects...</div>';
   funnelError.style.display = 'none';
   
@@ -545,7 +524,7 @@ async function runPass2(subCategory) {
       discoveryPanel.style.display = 'none';
       document.getElementById('submit-btn').disabled = false;
       objectNameInput.disabled = false;
-      document.getElementById('submit-btn').click(); // Auto-trigger segmentation
+      document.getElementById('submit-btn').click();
     });
   } catch (e) {
     funnelGrid.innerHTML = '';
