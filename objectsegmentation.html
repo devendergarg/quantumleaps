@@ -29,13 +29,20 @@
 
   #discovery-panel { display: none; background: var(--card); padding: 15px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 15px; }
   .step-indicator { font-size: 0.8em; font-weight: 700; color: var(--blue); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px; }
+  .lane-label { font-size: 0.72em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 14px 0 6px; }
+  .lane-label.parts { color: var(--orange); }
+  .lane-label:first-of-type { margin-top: 0; }
   .funnel-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
   .funnel-card { display: flex; justify-content: space-between; align-items: center; padding: 12px 15px; background: #f3f4f6; border: 2px solid transparent; border-radius: 6px; cursor: pointer; transition: all 0.2s; }
   .funnel-card:hover { background: #e5e7eb; border-color: #d1d5db; }
   .funnel-card.selected { background: #eff6ff; border-color: var(--blue); }
+  .funnel-card.part { background: #fff7ed; }
+  .funnel-card.part:hover { background: #ffedd5; border-color: #fdba74; }
+  .funnel-card.part.selected { background: #ffedd5; border-color: var(--orange); }
   .funnel-card .name { font-weight: 600; font-size: 1em; }
   .funnel-card .prob { font-size: 0.9em; color: var(--muted); font-weight: 700; }
   .funnel-card.selected .prob { color: var(--blue); }
+  .funnel-card.part.selected .prob { color: var(--orange); }
   .funnel-actions { display: flex; gap: 10px; margin-top: 15px; }
   .funnel-actions button { margin-top: 0; }
 
@@ -151,7 +158,7 @@
       <div id="orange-box"><span class="ob-label" id="orange-label">refined</span></div>
       <div id="commit-box"><span class="cb-label" id="commit-label">committed</span></div>
     </div>
-    
+
     <div id="box-controls" style="display: none; margin-top: 10px; display: flex; gap: 15px; flex-wrap: wrap; font-size: 0.9em; color: #374151; align-items: center;">
       <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
         <input type="checkbox" id="toggle-green" checked>
@@ -178,7 +185,10 @@
   <div id="discovery-panel">
     <div class="step-indicator" id="funnel-step">Step 1: Select Sub-Category</div>
     <div id="funnel-status" style="font-size:0.8em; color:var(--muted); margin-bottom:10px;"></div>
+    <div class="lane-label">Whole subjects — top 5</div>
     <div class="funnel-grid" id="funnel-grid"></div>
+    <div class="lane-label parts">Part lenses — always ranked (top 5)</div>
+    <div class="funnel-grid" id="funnel-parts-grid"></div>
     <div id="funnel-error" class="error-box" style="display:none;"></div>
     <div id="funnel-info" class="info-box" style="display:none;"></div>
     <div class="funnel-actions">
@@ -294,6 +304,7 @@ const objectNameInput = document.getElementById('object-name');
 const discoverBtn = document.getElementById('discover-btn');
 const discoveryPanel = document.getElementById('discovery-panel');
 const funnelGrid = document.getElementById('funnel-grid');
+const funnelPartsGrid = document.getElementById('funnel-parts-grid');
 const funnelStep = document.getElementById('funnel-step');
 const funnelStatus = document.getElementById('funnel-status');
 const funnelBack = document.getElementById('funnel-back');
@@ -315,8 +326,9 @@ toggleBlue.addEventListener('change', () => { commitBox.style.display = toggleBl
 
 function updateArea(el, w, h) { el.textContent = ((w * h) / 100).toFixed(1) + '%'; }
 
-// --- VOCABULARY CONFIGURATION ---
-// GitHub Gist Raw URL - Direct JSON file access, CORS-enabled
+// Part-family categories get their OWN ranked lane so they are never drowned out by whole objects.
+const PART_CATEGORIES = ["Human Body Parts", "Animal Body Parts", "Skeleton & Joints", "Vehicle Parts", "Fasteners & Small Objects"];
+
 const VOCABULARY_URL = "https://gist.githubusercontent.com/devendergarg/7f7e7a6340591660fbf5a9d6e535caf2/raw";
 
 const DEFAULT_VOCABULARY = {
@@ -326,15 +338,19 @@ const DEFAULT_VOCABULARY = {
   "Food - Vegetables": ["Carrot", "Potato", "Tomato", "Broccoli", "Onion", "Pepper", "Corn", "Cucumber", "Lettuce", "Spinach", "Mushroom", "Garlic", "Pumpkin", "Eggplant", "Cabbage"],
   "Household - Furniture": ["Sofa", "Bed", "Table", "Chair", "Desk", "Cabinet", "Shelf", "Dresser", "Nightstand", "Bookshelf", "Wardrobe", "Lamp", "Rug", "Curtain", "Mirror"],
   "Vehicles - Road": ["Car", "Truck", "Bus", "Motorcycle", "Bicycle", "Taxi", "Ambulance", "Fire Truck", "Van", "Scooter", "Tractor", "Skateboard"],
-  "Electronics & Tech": ["Smartphone", "Laptop", "Computer", "Camera", "Headphones", "Television", "Printer", "Tablet", "Smartwatch", "Speaker", "Microphone", "Router", "Monitor", "Keyboard", "Mouse"]
+  "Electronics & Technology": ["Smartphone", "Laptop", "Computer", "Camera", "Headphones", "Television", "Printer", "Tablet", "Smartwatch", "Speaker", "Microphone", "Router", "Monitor", "Keyboard", "Mouse"],
+  "Human Body Parts": ["Head", "Face", "Eye", "Ear", "Nose", "Mouth", "Hand", "Finger", "Arm", "Leg", "Foot", "Hair", "Shoulder", "Knee"],
+  "Animal Body Parts": ["Paw", "Tail", "Snout", "Beak", "Wing", "Feather", "Fur", "Horn", "Hoof", "Claw", "Fin", "Whisker", "Mane", "Tusk"],
+  "Skeleton & Joints": ["Skull", "Rib Cage", "Spine", "Femur", "Joint", "Knee Joint", "Shoulder Joint", "Pelvis Bone"],
+  "Vehicle Parts": ["Wheel", "Tire", "Steering Wheel", "Headlight", "Windshield", "Door", "Bumper", "Engine", "Mirror", "Seat"],
+  "Fasteners & Small Objects": ["Key", "Lock", "Button", "Zipper", "Coin", "Bottle Cap", "Paper Clip", "Screw", "Nail", "Hook"]
 };
 
 let currentVocabulary = { ...DEFAULT_VOCABULARY };
 let isUsingBackup = false;
 let vocabularyLoadError = null;
 
-// --- FUNNEL LOGIC ---
-let funnelState = { step: 0, subCategory: null, base64Image: null };
+let funnelState = { step: 0, subCategory: null, base64Image: null, pass1: null };
 
 discoverBtn.addEventListener('click', async () => {
   if (!apiKeyInput.value.trim() || !imageInput.files[0]) {
@@ -346,62 +362,34 @@ discoverBtn.addEventListener('click', async () => {
     reader.onload = e => r(e.target.result);
     reader.readAsDataURL(imageInput.files[0]);
   });
-  
+  funnelState.pass1 = null; // new image -> fresh Pass 1
+
   discoveryPanel.style.display = 'block';
   document.getElementById('submit-btn').disabled = true;
   objectNameInput.disabled = true;
   funnelError.style.display = 'none';
   funnelInfo.style.display = 'none';
   funnelState.step = 1;
-  
+
   await loadVocabulary();
   runPass1();
 });
 
 function classifyFetchError(error) {
   const msg = error?.message || String(error);
-  
   if (msg === 'Failed to fetch' || msg.includes('NetworkError')) {
-    return {
-      type: 'CORS',
-      title: 'CORS Blocked by Browser',
-      detail: 'The browser blocked the download because the server does not allow cross-origin requests from your app.',
-      suggestion: 'Check if the URL is correct and points to a direct file (not a web page).'
-    };
+    return { type:'CORS', title:'CORS Blocked by Browser', detail:'The browser blocked the download because the server does not allow cross-origin requests from your app.', suggestion:'Check if the URL is correct and points to a direct file (not a web page).' };
   }
-  
   if (msg.includes('HTTP') || msg.includes('status')) {
     const match = msg.match(/HTTP (\d+)/);
     const code = match ? match[1] : 'unknown';
-    const meanings = {
-      '404': 'File not found - the URL does not point to a valid file.',
-      '403': 'Access denied - the server refuses to share this file.',
-      '500': 'Server error - the hosting service is having issues.',
-      '503': 'Service unavailable - try again later.'
-    };
-    return {
-      type: 'HTTP',
-      title: `HTTP Error ${code}`,
-      detail: meanings[code] || `The server returned status code ${code}.`,
-      suggestion: 'Check if the URL is correct and points to a direct file (not a web page).'
-    };
+    const meanings = { '404':'File not found - the URL does not point to a valid file.', '403':'Access denied - the server refuses to share this file.', '500':'Server error - the hosting service is having issues.', '503':'Service unavailable - try again later.' };
+    return { type:'HTTP', title:`HTTP Error ${code}`, detail: meanings[code] || `The server returned status code ${code}.`, suggestion:'Check if the URL is correct and points to a direct file (not a web page).' };
   }
-  
-  if (msg.includes('timeout') || msg.includes('Timeout')) {
-    return {
-      type: 'TIMEOUT',
-      title: 'Request Timed Out',
-      detail: 'The download took too long and was cancelled.',
-      suggestion: 'Check your internet connection or try a closer server.'
-    };
+  if (msg.includes('timeout') || msg.includes('Timeout') || msg.includes('abort')) {
+    return { type:'TIMEOUT', title:'Request Timed Out', detail:'The download took too long and was cancelled.', suggestion:'Check your internet connection or try a closer server.' };
   }
-  
-  return {
-    type: 'UNKNOWN',
-    title: 'Download Failed',
-    detail: msg,
-    suggestion: 'Using backup vocabulary instead.'
-  };
+  return { type:'UNKNOWN', title:'Download Failed', detail: msg, suggestion:'Using backup vocabulary instead.' };
 }
 
 async function loadVocabulary() {
@@ -409,48 +397,30 @@ async function loadVocabulary() {
   funnelError.style.display = 'none';
   funnelInfo.style.display = 'none';
   vocabularyLoadError = null;
-  
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000);
-    
     const response = await fetch(VOCABULARY_URL, { signal: controller.signal });
     clearTimeout(timeoutId);
-    
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-    }
-    
+    if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     const text = await response.text();
-    
-    // Check if we got valid JSON
-    try {
-      const parsed = JSON.parse(text);
-      if (typeof parsed === 'object' && parsed !== null && Object.keys(parsed).length > 0) {
-        currentVocabulary = parsed;
-        isUsingBackup = false;
-        funnelStatus.textContent = `✓ Loaded ${Object.keys(parsed).length} categories from GitHub Gist`;
-        funnelInfo.innerHTML = `<strong>✓ Loaded from GitHub Gist</strong><br>${Object.keys(parsed).length} categories with ${Object.values(parsed).reduce((sum, arr) => sum + arr.length, 0)} total items`;
-        funnelInfo.style.display = 'block';
-        return;
-      } else {
-        throw new Error('Invalid JSON structure');
-      }
-    } catch (parseErr) {
-      throw new Error('URL did not return valid JSON. Make sure the Gist contains a JSON file.');
+    const parsed = JSON.parse(text);
+    if (typeof parsed === 'object' && parsed !== null && Object.keys(parsed).length > 0) {
+      currentVocabulary = parsed;
+      isUsingBackup = false;
+      const total = Object.values(parsed).reduce((s, a) => s + (Array.isArray(a) ? a.length : 0), 0);
+      funnelStatus.textContent = `✓ Loaded ${Object.keys(parsed).length} categories from GitHub Gist`;
+      funnelInfo.innerHTML = `<strong>✓ Loaded from GitHub Gist</strong><br>${Object.keys(parsed).length} categories with ${total} total items`;
+      funnelInfo.style.display = 'block';
+      return;
     }
+    throw new Error('Invalid JSON structure');
   } catch (e) {
     const classified = classifyFetchError(e);
     vocabularyLoadError = classified;
     isUsingBackup = true;
     currentVocabulary = DEFAULT_VOCABULARY;
-    
-    funnelError.innerHTML = `
-      <strong>${classified.title}</strong><br>
-      ${classified.detail}<br><br>
-      <strong>Suggestion:</strong> ${classified.suggestion}<br><br>
-      <em>Using backup vocabulary (${Object.keys(DEFAULT_VOCABULARY).length} categories) instead.</em>
-    `;
+    funnelError.innerHTML = `<strong>${classified.title}</strong><br>${classified.detail}<br><br><strong>Suggestion:</strong> ${classified.suggestion}<br><br><em>Using backup vocabulary (${Object.keys(DEFAULT_VOCABULARY).length} categories) instead.</em>`;
     funnelError.style.display = 'block';
     funnelStatus.textContent = '⚠ Using backup vocabulary';
   }
@@ -465,7 +435,7 @@ funnelCancel.addEventListener('click', () => {
 funnelBack.addEventListener('click', () => {
   if (funnelState.step === 2) {
     funnelState.subCategory = null;
-    runPass1();
+    runPass1(); // uses cached Pass-1 answer, no extra API call
   }
 });
 
@@ -473,27 +443,50 @@ async function runPass1() {
   funnelState.step = 1;
   funnelStep.textContent = 'Step 1: Select Sub-Category';
   funnelBack.style.display = 'none';
+  funnelError.style.display = 'none';
+
+  if (funnelState.pass1) { renderPass1(funnelState.pass1); return; }
+
   funnelGrid.innerHTML = '<div style="text-align:center; padding:20px; color:#6b7280;">Analyzing image for categories...</div>';
-  
-  const criteria = {};
-  Object.keys(currentVocabulary).forEach(k => criteria[k] = k);
-  
+  funnelPartsGrid.innerHTML = '';
+
+  const wholeKeys = Object.keys(currentVocabulary).filter(k => !PART_CATEGORIES.includes(k));
+  const partKeys = PART_CATEGORIES.filter(k => currentVocabulary[k]);
+  const wholeCriteria = {}; wholeKeys.forEach(k => wholeCriteria[k] = k);
+  const partCriteria = {}; partKeys.forEach(k => partCriteria[k] = k);
+
+  const questions = {
+    subject: { type:"choice", instructions:"Which of the following sub-categories best describes the main WHOLE subject of this image?", criteria: wholeCriteria }
+  };
+  if (partKeys.length) {
+    questions.part_lens = { type:"choice", instructions:"Ignoring whole objects, which family of PARTS is most worth segmenting in this image (e.g. a paw, a wheel, a hand, a skeleton)?", criteria: partCriteria };
+  }
+
   try {
-    const ans = await callDecisions(funnelState.base64Image, {
-      sub_category: { type: "choice", instructions: "Which of the following sub-categories best describes the main subject of this image?", criteria }
-    });
-    
-    const { probs } = getProbs(ans.sub_category, Object.keys(currentVocabulary));
-    const sorted = Object.entries(probs).sort((a,b) => b[1] - a[1]).slice(0, 5);
-    renderFunnelCards(sorted, (choice) => {
-      funnelState.subCategory = choice;
-      runPass2(choice);
-    });
+    const ans = await callDecisions(funnelState.base64Image, questions);
+    funnelState.pass1 = ans;
+    renderPass1(ans);
   } catch (e) {
     funnelGrid.innerHTML = '';
+    funnelPartsGrid.innerHTML = '';
     funnelError.innerHTML = `<strong>API Error in Pass 1:</strong><br>${e.message}`;
     funnelError.style.display = 'block';
   }
+}
+
+function renderPass1(ans) {
+  const wholeKeys = Object.keys(currentVocabulary).filter(k => !PART_CATEGORIES.includes(k));
+  const partKeys = PART_CATEGORIES.filter(k => currentVocabulary[k]);
+
+  const { probs: wholeProbs } = getProbs(ans.subject, wholeKeys);
+  const wholeTop = Object.entries(wholeProbs).sort((a,b) => b[1]-a[1]).slice(0,5);
+  renderFunnelCards(funnelGrid, wholeTop, (choice) => { funnelState.subCategory = choice; runPass2(choice); }, false);
+
+  let partProbs;
+  if (ans.part_lens) partProbs = getProbs(ans.part_lens, partKeys).probs;
+  else { partProbs = {}; partKeys.forEach(k => partProbs[k] = 1/Math.max(1,partKeys.length)); }
+  const partTop = Object.entries(partProbs).sort((a,b) => b[1]-a[1]).slice(0,5);
+  renderFunnelCards(funnelPartsGrid, partTop, (choice) => { funnelState.subCategory = choice; runPass2(choice); }, true);
 }
 
 async function runPass2(subCategory) {
@@ -501,31 +494,29 @@ async function runPass2(subCategory) {
   funnelStep.textContent = `Step 2: Select Specific Object (${subCategory})`;
   funnelBack.style.display = 'block';
   funnelGrid.innerHTML = '<div style="text-align:center; padding:20px; color:#6b7280;">Analyzing image for specific objects...</div>';
+  funnelPartsGrid.innerHTML = '';
   funnelError.style.display = 'none';
-  
+
   const items = currentVocabulary[subCategory] || [];
   if (items.length === 0) {
     funnelGrid.innerHTML = '<div style="color:red; padding:10px;">No items found for this category.</div>';
     return;
   }
-  
-  const criteria = {};
-  items.forEach(i => criteria[i] = i);
-  
+  const criteria = {}; items.forEach(i => criteria[i] = i);
+
   try {
     const ans = await callDecisions(funnelState.base64Image, {
-      specific_object: { type: "choice", instructions: `Which of the following specific objects from the "${subCategory}" category is present in this image?`, criteria }
+      specific_object: { type:"choice", instructions:`Which of the following specific objects from the "${subCategory}" category is present in this image?`, criteria }
     });
-    
     const { probs } = getProbs(ans.specific_object, items);
-    const sorted = Object.entries(probs).sort((a,b) => b[1] - a[1]).slice(0, 5);
-    renderFunnelCards(sorted, (choice) => {
+    const sorted = Object.entries(probs).sort((a,b) => b[1]-a[1]).slice(0,5);
+    renderFunnelCards(funnelGrid, sorted, (choice) => {
       objectNameInput.value = choice;
       discoveryPanel.style.display = 'none';
       document.getElementById('submit-btn').disabled = false;
       objectNameInput.disabled = false;
       document.getElementById('submit-btn').click();
-    });
+    }, PART_CATEGORIES.includes(subCategory));
   } catch (e) {
     funnelGrid.innerHTML = '';
     funnelError.innerHTML = `<strong>API Error in Pass 2:</strong><br>${e.message}`;
@@ -533,30 +524,26 @@ async function runPass2(subCategory) {
   }
 }
 
-function renderFunnelCards(sortedList, onSelect) {
-  funnelGrid.innerHTML = '';
+function renderFunnelCards(container, sortedList, onSelect, isPart) {
+  container.innerHTML = '';
   sortedList.forEach(([name, prob]) => {
     const card = document.createElement('div');
-    card.className = 'funnel-card';
+    card.className = 'funnel-card' + (isPart ? ' part' : '');
     card.innerHTML = `<span class="name">${name}</span><span class="prob">${(prob * 100).toFixed(1)}%</span>`;
     card.addEventListener('click', () => {
       document.querySelectorAll('.funnel-card').forEach(c => c.classList.remove('selected'));
       card.classList.add('selected');
       setTimeout(() => onSelect(name), 200);
     });
-    funnelGrid.appendChild(card);
+    container.appendChild(card);
   });
 }
 
 async function callDecisions(imageUrl, questions) {
-  const payload = {
-    model: MODEL,
-    state: [{ type: "image_url", image_url: { url: imageUrl } }],
-    questions
-  };
+  const payload = { model: MODEL, state: [{ type:"image_url", image_url:{ url: imageUrl } }], questions };
   const response = await fetch("https://openrouter.ai/api/v1/decisions", {
-    method: "POST",
-    headers: { "Authorization": `Bearer ${apiKeyInput.value.trim()}`, "Content-Type": "application/json" },
+    method:"POST",
+    headers:{ "Authorization":`Bearer ${apiKeyInput.value.trim()}`, "Content-Type":"application/json" },
     body: JSON.stringify(payload)
   });
   const data = await response.json();
@@ -564,7 +551,7 @@ async function callDecisions(imageUrl, questions) {
   return data.answers;
 }
 
-// --- EXISTING SEGMENTATION LOGIC ---
+// --- SEGMENTATION LOGIC ---
 const GRID_ORDER = ["Top-Left","Top-Center","Top-Right","Middle-Left","Center","Middle-Right","Bottom-Left","Bottom-Center","Bottom-Right"];
 const GRID_CENTERS = {
   "Top-Left":{x:100/6,y:100/6},"Top-Center":{x:50,y:100/6},"Top-Right":{x:500/6,y:100/6},
@@ -603,20 +590,19 @@ imageInput.addEventListener('change', (e) => {
   const file = e.target.files[0];
   if (file) {
     const reader = new FileReader();
-    reader.onload = (ev) => { 
-      preview.src = ev.target.result; 
-      imageContainer.style.display='block'; 
-      legend.style.display='flex'; 
+    reader.onload = (ev) => {
+      preview.src = ev.target.result;
+      imageContainer.style.display='block';
+      legend.style.display='flex';
       boxControls.style.display='flex';
       toggleGreen.checked = true; toggleOrange.checked = true; toggleBlue.checked = true;
-      bbox.style.display='block'; orangeBox.style.display='block'; commitBox.style.display='block';
-      resetOverlays(); 
-      statusEl.textContent=''; 
+      resetOverlays();
+      statusEl.textContent='';
     };
     reader.readAsDataURL(file);
-  } else { 
-    imageContainer.style.display='none'; 
-    legend.style.display='none'; 
+  } else {
+    imageContainer.style.display='none';
+    legend.style.display='none';
     boxControls.style.display='none';
   }
 });
