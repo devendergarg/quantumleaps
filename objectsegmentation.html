@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Decider Flash Segmentation Tester</title>
+<style>
+  :root { --blue:#2563eb; --electric:#0a5cff; --green:#16a34a; --orange:#ea580c; --orange-soft:#fb923c; --bg:#f9fafb; --card:#ffffff; --text:#111827; --muted:#6b7280; --border:#e5e7eb; }
+  * { scrollbar-width: thin; scrollbar-color: #d1d5db #f3f4f6; box-sizing: border-box; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: #f3f4f6; }
+  ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 5px; border: 2px solid #f3f4f6; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--blue); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+  body { font-family: system-ui, sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; background: var(--bg); color: var(--text); }
+  h1 { font-size: 1.5em; margin-bottom: 0.5em; }
+  p.sub { color: var(--muted); margin-top: 0; font-size: 0.9em; }
+  .field { margin-bottom: 15px; }
+  label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 0.9em; }
+  input, button { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 1em; font-family: inherit; }
+  input:focus, button:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+  button { background: var(--blue); color: white; border: none; cursor: pointer; margin-top: 10px; font-weight: 600; transition: background 0.2s; }
+  button:disabled { background: #93c5fd; cursor: not-allowed; }
+  button:hover:not(:disabled) { background: #1d4ed8; }
+  button.secondary { background: white; color: var(--blue); border: 1px solid var(--blue); }
+  button.secondary:hover:not(:disabled) { background: #eff6ff; }
+  #status { font-size: 0.8em; color: var(--muted); margin-top: 8px; min-height: 1.2em; }
+
+  #discovery-panel { display: none; background: var(--card); padding: 15px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 15px; }
+  .step-indicator { font-size: 0.8em; font-weight: 700; color: var(--blue); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px; }
+  .funnel-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .funnel-card { display: flex; justify-content: space-between; align-items: center; padding: 12px 15px; background: #f3f4f6; border: 2px solid transparent; border-radius: 6px; cursor: pointer; transition: all 0.2s; }
+  .funnel-card:hover { background: #e5e7eb; border-color: #d1d5db; }
+  .funnel-card.selected { background: #eff6ff; border-color: var(--blue); }
+  .funnel-card .name { font-weight: 600; font-size: 1em; }
+  .funnel-card .prob { font-size: 0.9em; color: var(--muted); font-weight: 700; }
+  .funnel-card.selected .prob { color: var(--blue); }
+  .funnel-actions { display: flex; gap: 10px; margin-top: 15px; }
+  .funnel-actions button { margin-top: 0; }
+
+  .legend { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .legend .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 0.72em; font-weight: 600; color: #374151; background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; }
+  .legend .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .commit-readout { font-size: 0.78em; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+  .commit-readout strong { color: var(--electric); }
+
+  .card { margin-top: 25px; padding: 20px; background: var(--card); border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.05); display: none; }
+  .prob { font-size: 2.2em; font-weight: 800; margin: 10px 0; }
+  .prob.high { color: var(--green); }
+  .prob.low { color: #dc2626; }
+
+  h3 { margin-bottom: 5px; margin-top: 25px; font-size: 1.1em; border-bottom: 1px solid var(--border); padding-bottom: 5px; color: #374151; }
+  h3:first-of-type { margin-top: 0; }
+
+  .metadata-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 15px; }
+  .meta-item { background: #f3f4f6; padding: 10px; border-radius: 6px; border: 1px solid var(--border); }
+  .meta-label { font-size: 0.75em; color: var(--muted); text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em; margin-bottom: 4px; }
+  .meta-value { font-size: 1em; font-weight: 600; color: var(--text); }
+  .meta-prob { font-size: 0.8em; color: var(--blue); font-weight: 600; margin-top: 2px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.8em; font-weight: 700; margin-top: 4px; }
+  .badge-yes { background: #dcfce7; color: #166534; }
+  .badge-no { background: #fee2e2; color: #991b1b; }
+
+  .dist { margin-top: 8px; font-size: 0.8em; }
+  .dist-row { padding: 3px 0; }
+  .dist-head { display: flex; justify-content: space-between; gap: 8px; }
+  .dist-name { color: #374151; }
+  .dist-row.win .dist-name { color: #166534; font-weight: 700; }
+  .dist-row.win .dist-pct { color: #166534; font-weight: 700; }
+  .dist-pct { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bar { height: 6px; background: #e5e7eb; border-radius: 3px; margin-top: 2px; overflow: hidden; }
+  .bar-fill { height: 100%; background: #3b82f6; border-radius: 3px; transition: width 0.5s ease; }
+  .dist-row.win .bar-fill { background: var(--green); }
+  .weighted-note { margin-top: 8px; font-size: 0.78em; color: var(--muted); border-top: 1px dashed #d1d5db; padding-top: 6px; }
+  .weighted-note strong { color: var(--blue); }
+
+  .dist.orange .bar-fill { background: var(--orange-soft); }
+  .dist.orange .dist-row.win .bar-fill { background: var(--orange); }
+  .dist.orange .dist-row.win .dist-name, .dist.orange .dist-row.win .dist-pct { color: #9a3412; }
+  .refine-note { font-size: 0.85em; color: #9a3412; background: #fff7ed; border: 1px solid #fed7aa; padding: 8px 10px; border-radius: 6px; margin-bottom: 10px; line-height: 1.45; }
+  .refine-note strong { color: var(--orange); }
+  .skip-note { font-size: 0.85em; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; padding: 8px 10px; border-radius: 6px; margin-top: 14px; line-height: 1.45; }
+  .skip-note strong { color: #b45309; }
+
+  .refine-visual { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; margin: 10px 0; }
+  .block-preview { position: relative; width: min(240px, 100%); flex: 0 0 auto; border-radius: 6px; overflow: hidden; line-height: 0; border: 2px solid var(--orange); background: #fff; }
+  .block-preview .imgwrap { position: relative; line-height: 0; }
+  .block-preview img { width: 100%; height: auto; display: block; }
+  .block-preview .cap { position: static; display: block; background: rgba(234,88,12,0.95); color: #fff; font-size: 10px; font-weight: 700; padding: 3px 6px; line-height: 1.3; }
+  .subheat { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3,1fr); grid-template-rows: repeat(3,1fr); pointer-events: none; }
+  .subheat div { position: relative; }
+  .subheat span { position: absolute; top: 2px; left: 3px; font-size: 9px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.85); line-height: 1.2; }
+  .subgrid { position: absolute; inset: 0; pointer-events: none; }
+  .subgrid i { position: absolute; background: rgba(255,255,255,0.6); }
+  .subgrid i.v { top: 0; bottom: 0; width: 1px; }
+  .subgrid i.h { left: 0; right: 0; height: 1px; }
+  .orange-inner { position: absolute; border: 2px solid var(--orange); background: rgba(249,115,22,0.2); box-sizing: border-box; transition: all 0.4s ease-out; }
+
+  .cuts-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0; flex: 1 1 280px; align-content: start; }
+  .cut-thumb { width: auto; min-width: 0; }
+  .cut-thumb img { width: 100%; height: auto; object-fit: contain; display: block; border-radius: 4px; border: 2px solid #fdba74; background: #fff; }
+  .cut-thumb.win img { border-color: var(--orange); box-shadow: 0 0 0 2px rgba(234,88,12,0.25); }
+  .cut-thumb .cap { font-size: 0.68em; color: var(--muted); margin-top: 3px; line-height: 1.25; text-align: center; min-height: 2.5em; }
+  .cut-thumb.win .cap { color: #9a3412; font-weight: 700; }
+
+  .image-container { position: relative; margin-top: 10px; display: none; border-radius: 6px; overflow: hidden; line-height: 0; }
+  .image-container img { max-width: 100%; display: block; }
+  .grid-overlay { position: absolute; inset: 0; display: none; grid-template-columns: repeat(3,1fr); grid-template-rows: repeat(3,1fr); pointer-events: none; z-index: 1; }
+  .grid-cell { border: 1px dashed rgba(255,255,255,0.55); position: relative; box-sizing: border-box; }
+  .grid-cell span { position: absolute; top: 3px; left: 4px; font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.9); line-height: 1.2; }
+
+  #cut-layer { position: absolute; inset: 0; pointer-events: none; z-index: 2; display: none; }
+  .block-cell { position: absolute; border: 2px dashed var(--orange); background: rgba(249,115,22,0.10); box-sizing: border-box; }
+  .block-cell .gl { position: absolute; background: rgba(234,88,12,0.45); }
+  .block-cell .gl.v { top: 0; bottom: 0; width: 1px; }
+  .block-cell .gl.h { left: 0; right: 0; height: 1px; }
+  .block-badge { position: absolute; top: 2px; left: 2px; background: var(--orange); color: #fff; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 3px; line-height: 1.3; }
+
+  .bbox { position: absolute; border: 3px solid var(--green); background: rgba(22,163,74,0.15); box-sizing: border-box; transition: all 0.4s ease-out; pointer-events: none; display: none; z-index: 3; }
+  .bbox-label { position: absolute; top: -24px; left: -3px; background: var(--green); color: white; font-size: 12px; font-weight: bold; padding: 3px 8px; border-radius: 4px 4px 0 0; line-height: 1.2; white-space: nowrap; }
+
+  #orange-box { position: absolute; border: 3px solid var(--orange); background: rgba(249,115,22,0.18); box-sizing: border-box; transition: all 0.4s ease-out; pointer-events: none; display: none; z-index: 4; }
+  #orange-box .ob-label { position: absolute; top: 2px; left: 2px; background: var(--orange); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 3px; line-height: 1.2; white-space: nowrap; }
+
+  #commit-box { position: absolute; border: 3px solid var(--electric); background: rgba(10,92,255,0.07); box-sizing: border-box; transition: all 0.4s ease-out; pointer-events: none; display: none; z-index: 5; box-shadow: 0 0 0 1px rgba(255,255,255,0.5) inset; }
+  #commit-box .cb-label { position: absolute; bottom: 2px; right: 2px; background: var(--electric); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 3px; line-height: 1.2; white-space: nowrap; }
+
+  .error-box { background: #fee2e2; border: 1px solid #fecaca; color: #991b1b; padding: 10px; border-radius: 6px; font-size: 0.85em; margin-top: 10px; line-height: 1.4; }
+  .error-box code { background: #fef2f2; padding: 2px 4px; border-radius: 3px; font-family: monospace; font-size: 0.9em; }
+  .info-box { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 10px; border-radius: 6px; font-size: 0.85em; margin-top: 10px; line-height: 1.4; }
+</style>
+</head>
+<body>
+  <h1>Object Segmentation & Spatial Analyzer</h1>
+  <p class="sub">Uses Perplexity Decider Flash V1.3 to generate segmentation priors via OpenRouter.</p>
+
+  <div class="field">
+    <label>OpenRouter API Key</label>
+    <input type="text" id="api-key" placeholder="sk-or-v1-...">
+  </div>
+
+  <div class="field">
+    <label>Upload Image</label>
+    <input type="file" id="image-file" accept="image/*">
+    <div class="image-container" id="image-container">
+      <img id="preview" alt="preview">
+      <div id="grid-overlay" class="grid-overlay"></div>
+      <div id="cut-layer"></div>
+      <div id="bbox" class="bbox"><div id="bbox-label" class="bbox-label">Target</div></div>
+      <div id="orange-box"><span class="ob-label" id="orange-label">refined</span></div>
+      <div id="commit-box"><span class="cb-label" id="commit-label">committed</span></div>
+    </div>
+    
+    <div id="box-controls" style="display: none; margin-top: 10px; display: flex; gap: 15px; flex-wrap: wrap; font-size: 0.9em; color: #374151; align-items: center;">
+      <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+        <input type="checkbox" id="toggle-green" checked>
+        <span style="color: var(--green); font-weight: 600;">Green</span> · <span id="area-green">0.0%</span>
+      </label>
+      <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+        <input type="checkbox" id="toggle-orange" checked>
+        <span style="color: var(--orange); font-weight: 600;">Orange</span> · <span id="area-orange">0.0%</span>
+      </label>
+      <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+        <input type="checkbox" id="toggle-blue" checked>
+        <span style="color: var(--electric); font-weight: 600;">Blue</span> · <span id="area-blue">0.0%</span>
+      </label>
+    </div>
+
+    <div class="legend" id="legend" style="display:none;">
+      <span class="chip"><i class="dot" style="background:var(--green)"></i>Pass-1 guess</span>
+      <span class="chip"><i class="dot" style="background:var(--orange)"></i>Pass-2 refined</span>
+      <span class="chip"><i class="dot" style="background:var(--electric)"></i>Committed boundary</span>
+    </div>
+    <div id="commit-readout" class="commit-readout"></div>
+  </div>
+
+  <div id="discovery-panel">
+    <div class="step-indicator" id="funnel-step">Step 1: Select Sub-Category</div>
+    <div id="funnel-status" style="font-size:0.8em; color:var(--muted); margin-bottom:10px;"></div>
+    <div class="funnel-grid" id="funnel-grid"></div>
+    <div id="funnel-error" class="error-box" style="display:none;"></div>
+    <div id="funnel-info" class="info-box" style="display:none;"></div>
+    <div class="funnel-actions">
+      <button id="funnel-back" class="secondary" style="display:none;">← Back to Categories</button>
+      <button id="funnel-cancel" class="secondary">Cancel</button>
+    </div>
+  </div>
+
+  <div class="field">
+    <label>Target Object Name</label>
+    <div style="display: flex; gap: 10px;">
+      <input type="text" id="object-name" placeholder="e.g. person, car, dog" style="flex: 1;">
+      <button id="discover-btn" class="secondary" style="width: auto; margin-top: 10px; white-space: nowrap;">🔍 Auto-Detect</button>
+    </div>
+  </div>
+
+  <button id="submit-btn">Analyze Spatial Properties</button>
+  <div id="status" aria-live="polite"></div>
+
+  <div id="result-card" class="card">
+    <h3>1. Object Existence & Count</h3>
+    <p style="margin:0; font-size:0.9em; color:#6b7280;">Probability that the image contains <strong id="res-obj"></strong>:</p>
+    <div class="prob" id="res-prob"></div>
+    <p style="margin:0; font-size:0.9em; color:#374151;">Estimated Count: <strong id="res-count"></strong></p>
+
+    <h3>2. Segmentation Priors (Full Probabilities)</h3>
+    <p style="margin:0; font-size:0.85em; color:#6b7280; margin-bottom: 10px;">The green box is probability-weighted: every region and size contributes according to its confidence.</p>
+
+    <div class="metadata-grid">
+      <div class="meta-item" style="grid-column: span 2;">
+        <div class="meta-label">Grid Location — 3×3 Regions (Seed Point)</div>
+        <div class="meta-value" id="meta-location">-</div>
+        <div class="dist" id="dist-location"></div>
+        <div class="weighted-note" id="weighted-center"></div>
+      </div>
+      <div class="meta-item" style="grid-column: span 2;">
+        <div class="meta-label">Relative Area (Mask Size)</div>
+        <div class="meta-value" id="meta-area">-</div>
+        <div class="dist" id="dist-area"></div>
+        <div class="weighted-note" id="weighted-size"></div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Depth / Z-Ordering</div>
+        <div class="meta-value" id="meta-depth">-</div>
+        <div class="meta-prob" id="meta-depth-prob"></div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Orientation / Shape</div>
+        <div class="meta-value" id="meta-orientation">-</div>
+        <div class="meta-prob" id="meta-orientation-prob"></div>
+      </div>
+      <div class="meta-item" style="grid-column: span 2;">
+        <div class="meta-label">Occlusion Status (Edge Continuity)</div>
+        <div class="meta-value" id="meta-occlusion">-</div>
+      </div>
+    </div>
+
+    <div id="skip-note" class="skip-note" style="display:none;"></div>
+
+    <div id="refine-section" style="display:none;">
+      <h3>3. Orange Refinement — Same Analysis on the Kept Block</h3>
+      <div class="refine-note" id="refine-note"></div>
+      <div class="refine-visual">
+        <div class="block-preview" id="block-preview">
+          <div class="imgwrap">
+            <img id="block-img" alt="Cropped kept block">
+            <div class="subheat" id="subheat"></div>
+            <div class="subgrid">
+              <i class="v" style="left:33.333%"></i><i class="v" style="left:66.667%"></i>
+              <i class="h" style="top:33.333%"></i><i class="h" style="top:66.667%"></i>
+            </div>
+            <div class="orange-inner" id="orange-inner"></div>
+          </div>
+          <div class="cap" id="block-cap">kept block</div>
+        </div>
+        <div class="cuts-strip" id="cuts-strip"></div>
+      </div>
+      <div class="metadata-grid">
+        <div class="meta-item" style="grid-column: span 2;">
+          <div class="meta-label">Grid Location Within Block — 3×3 (9)</div>
+          <div class="dist orange" id="dist-blockgrid"></div>
+          <div class="weighted-note" id="block-center-note"></div>
+        </div>
+        <div class="meta-item" style="grid-column: span 2;">
+          <div class="meta-label">Relative Area Within Block (4)</div>
+          <div class="dist orange" id="dist-subarea"></div>
+          <div class="weighted-note" id="orange-note"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const MODEL = "perplexity/pplx-decider-flash-v1.3:free";
+const apiKeyInput = document.getElementById('api-key');
+const imageInput = document.getElementById('image-file');
+const imageContainer = document.getElementById('image-container');
+const preview = document.getElementById('preview');
+const bbox = document.getElementById('bbox');
+const bboxLabel = document.getElementById('bbox-label');
+const gridOverlay = document.getElementById('grid-overlay');
+const cutLayer = document.getElementById('cut-layer');
+const orangeBox = document.getElementById('orange-box');
+const orangeLabel = document.getElementById('orange-label');
+const commitBox = document.getElementById('commit-box');
+const commitLabel = document.getElementById('commit-label');
+const commitReadout = document.getElementById('commit-readout');
+const legend = document.getElementById('legend');
+const refineSection = document.getElementById('refine-section');
+const skipNote = document.getElementById('skip-note');
+const statusEl = document.getElementById('status');
+const objectNameInput = document.getElementById('object-name');
+const discoverBtn = document.getElementById('discover-btn');
+const discoveryPanel = document.getElementById('discovery-panel');
+const funnelGrid = document.getElementById('funnel-grid');
+const funnelStep = document.getElementById('funnel-step');
+const funnelStatus = document.getElementById('funnel-status');
+const funnelBack = document.getElementById('funnel-back');
+const funnelCancel = document.getElementById('funnel-cancel');
+const funnelError = document.getElementById('funnel-error');
+const funnelInfo = document.getElementById('funnel-info');
+
+const boxControls = document.getElementById('box-controls');
+const toggleGreen = document.getElementById('toggle-green');
+const toggleOrange = document.getElementById('toggle-orange');
+const toggleBlue = document.getElementById('toggle-blue');
+const areaGreenEl = document.getElementById('area-green');
+const areaOrangeEl = document.getElementById('area-orange');
+const areaBlueEl = document.getElementById('area-blue');
+
+toggleGreen.addEventListener('change', () => { bbox.style.display = toggleGreen.checked ? 'block' : 'none'; });
+toggleOrange.addEventListener('change', () => { orangeBox.style.display = toggleOrange.checked ? 'block' : 'none'; });
+toggleBlue.addEventListener('change', () => { commitBox.style.display = toggleBlue.checked ? 'block' : 'none'; });
+
+function updateArea(el, w, h) { el.textContent = ((w * h) / 100).toFixed(1) + '%'; }
+
+// --- VOCABULARY CONFIGURATION ---
+// IMPORTANT: LimeWire share links are HTML pages, not direct file downloads.
+// For direct fetching to work, use a "Raw" URL from GitHub Gist or GitHub Repository.
+// Example: https://raw.githubusercontent.com/username/repo/main/vocabulary.json
+const VOCABULARY_URL = "https://limewire.com/d/qGkcj#sitR9o8XsL";
+
+const DEFAULT_VOCABULARY = {
+  "Animals - Mammals": ["Cat", "Dog", "Lion", "Tiger", "Bear", "Elephant", "Horse", "Cow", "Sheep", "Pig", "Rabbit", "Fox", "Wolf", "Deer", "Monkey", "Giraffe", "Zebra", "Kangaroo", "Panda", "Squirrel"],
+  "Animals - Birds": ["Eagle", "Parrot", "Penguin", "Owl", "Duck", "Chicken", "Crow", "Pigeon", "Swan", "Flamingo", "Peacock", "Sparrow", "Hawk", "Falcon", "Robin", "Cardinal", "Canary", "Ostrich", "Turkey", "Goose"],
+  "Animals - Reptiles & Amphibians": ["Snake", "Lizard", "Turtle", "Crocodile", "Chameleon", "Iguana", "Frog", "Toad", "Salamander", "Gecko", "Alligator", "Komodo Dragon", "Tortoise"],
+  "Animals - Fish & Marine": ["Salmon", "Shark", "Goldfish", "Tuna", "Clownfish", "Trout", "Whale", "Dolphin", "Octopus", "Jellyfish", "Crab", "Lobster", "Shrimp", "Seahorse", "Stingray"],
+  "Animals - Insects & Bugs": ["Butterfly", "Bee", "Ant", "Beetle", "Dragonfly", "Mosquito", "Ladybug", "Spider", "Fly", "Moth", "Grasshopper", "Caterpillar", "Cockroach"],
+  "Food - Fruits": ["Apple", "Banana", "Orange", "Strawberry", "Grape", "Watermelon", "Mango", "Pineapple", "Lemon", "Peach", "Pear", "Cherry", "Blueberry", "Raspberry", "Avocado"],
+  "Food - Vegetables": ["Carrot", "Potato", "Tomato", "Broccoli", "Onion", "Pepper", "Corn", "Cucumber", "Lettuce", "Spinach", "Mushroom", "Garlic", "Pumpkin", "Eggplant", "Cabbage"],
+  "Food - Meat & Dairy": ["Chicken", "Beef", "Pork", "Lamb", "Bacon", "Sausage", "Steak", "Egg", "Milk", "Cheese", "Butter", "Yogurt", "Ice Cream"],
+  "Food - Baked & Drinks": ["Bread", "Bagel", "Croissant", "Donut", "Cookie", "Cake", "Pizza", "Burger", "Sandwich", "Pasta", "Rice", "Coffee", "Tea", "Juice", "Soda", "Beer", "Wine"],
+  "Household - Furniture": ["Sofa", "Bed", "Table", "Chair", "Desk", "Cabinet", "Shelf", "Dresser", "Nightstand", "Bookshelf", "Wardrobe", "Lamp", "Rug", "Curtain", "Mirror"],
+  "Household - Kitchen": ["Frying Pan", "Knife", "Fork", "Spoon", "Plate", "Bowl", "Cup", "Blender", "Toaster", "Microwave", "Oven", "Refrigerator", "Sink", "Cutting Board", "Pot"],
+  "Household - Cleaning & Bath": ["Broom", "Mop", "Vacuum", "Toilet", "Bathtub", "Shower", "Towel", "Soap", "Toothbrush", "Washing Machine", "Iron", "Trash Can"],
+  "Tools & Hardware": ["Hammer", "Screwdriver", "Wrench", "Pliers", "Saw", "Drill", "Axe", "Shovel", "Ladder", "Tape Measure", "Nail", "Bolt", "Screw", "Paintbrush", "Roller"],
+  "Electronics & Tech": ["Smartphone", "Laptop", "Computer", "Camera", "Headphones", "Television", "Printer", "Tablet", "Smartwatch", "Speaker", "Microphone", "Router", "Monitor", "Keyboard", "Mouse"],
+  "Vehicles - Road": ["Car", "Truck", "Bus", "Motorcycle", "Bicycle", "Taxi", "Ambulance", "Fire Truck", "Van", "Scooter", "Tractor", "Skateboard"],
+  "Vehicles - Air & Water": ["Airplane", "Helicopter", "Drone", "Boat", "Ship", "Yacht", "Canoe", "Kayak", "Submarine", "Surfboard", "Hot Air Balloon", "Rocket"],
+  "Vehicles - Rail": ["Train", "Subway", "Tram", "Locomotive", "Railcar"],
+  "Clothing & Accessories": ["T-shirt", "Jeans", "Dress", "Jacket", "Shoes", "Hat", "Coat", "Socks", "Gloves", "Scarf", "Tie", "Belt", "Watch", "Sunglasses", "Backpack", "Handbag", "Umbrella"],
+  "Nature - Plants & Trees": ["Tree", "Flower", "Grass", "Bush", "Cactus", "Palm Tree", "Oak Tree", "Pine Tree", "Rose", "Sunflower", "Tulip", "Mushroom", "Leaf", "Branch"],
+  "Nature - Landscapes & Weather": ["Mountain", "River", "Ocean", "Forest", "Desert", "Beach", "Lake", "Waterfall", "Canyon", "Valley", "Cloud", "Rain", "Snow", "Sun", "Moon", "Rainbow", "Lightning"],
+  "Buildings & Places": ["House", "Skyscraper", "School", "Hospital", "Church", "Bridge", "Road", "Street", "Park", "Stadium", "Airport", "Train Station", "Castle", "Tent", "Garage", "Warehouse"],
+  "People & Jobs": ["Doctor", "Teacher", "Police Officer", "Firefighter", "Chef", "Farmer", "Pilot", "Artist", "Musician", "Athlete", "Construction Worker", "Scientist", "Baby", "Child", "Elderly Person"],
+  "Sports & Toys": ["Football", "Basketball", "Tennis Racket", "Baseball Bat", "Golf Club", "Bicycle Helmet", "Dumbbell", "Yoga Mat", "Surfboard", "Soccer Ball", "Doll", "Teddy Bear", "Lego", "Puzzle", "Kite"],
+  "Office & School": ["Pen", "Pencil", "Notebook", "Book", "Scissors", "Ruler", "Calculator", "Backpack", "Folder", "Stapler", "Paper Clip", "Whiteboard", "Globe", "Microscope"],
+  "Musical Instruments": ["Guitar", "Piano", "Drum", "Violin", "Flute", "Trumpet", "Saxophone", "Harp", "Cello", "Ukulele", "Microphone", "Headphones"],
+  "Shapes & Materials": ["Circle", "Square", "Triangle", "Star", "Heart", "Cube", "Sphere", "Cylinder", "Wood", "Metal", "Glass", "Plastic", "Stone", "Brick", "Fabric", "Paper"]
+};
+
+let currentVocabulary = { ...DEFAULT_VOCABULARY };
+let isUsingBackup = false;
+let vocabularyLoadError = null;
+
+// --- FUNNEL LOGIC ---
+let funnelState = { step: 0, subCategory: null, base64Image: null };
+
+discoverBtn.addEventListener('click', async () => {
+  if (!apiKeyInput.value.trim() || !imageInput.files[0]) {
+    alert('Please enter API Key and upload an image first.');
+    return;
+  }
+  funnelState.base64Image = await new Promise(r => {
+    const reader = new FileReader();
+    reader.onload = e => r(e.target.result);
+    reader.readAsDataURL(imageInput.files[0]);
+  });
+  
+  discoveryPanel.style.display = 'block';
+  document.getElementById('submit-btn').disabled = true;
+  objectNameInput.disabled = true;
+  funnelError.style.display = 'none';
+  funnelInfo.style.display = 'none';
+  funnelState.step = 1;
+  
+  await loadVocabulary();
+  runPass1();
+});
+
+// Detailed error classification for fetch failures
+function classifyFetchError(error) {
+  const msg = error?.message || String(error);
+  
+  // CORS errors show as "Failed to fetch" with no additional details
+  if (msg === 'Failed to fetch' || msg.includes('NetworkError')) {
+    return {
+      type: 'CORS',
+      title: 'CORS Blocked by Browser',
+      detail: 'The browser blocked the download because the server (limewire.com) does not allow cross-origin requests from your app. This is a security feature, not a bug.',
+      suggestion: 'Host the vocabulary file on a server that allows CORS (like GitHub Gist raw URLs), or keep using the backup list.'
+    };
+  }
+  
+  // HTTP errors (404, 500, etc.)
+  if (msg.includes('HTTP') || msg.includes('status')) {
+    const match = msg.match(/HTTP (\d+)/);
+    const code = match ? match[1] : 'unknown';
+    const meanings = {
+      '404': 'File not found - the URL does not point to a valid file.',
+      '403': 'Access denied - the server refuses to share this file.',
+      '500': 'Server error - the hosting service is having issues.',
+      '503': 'Service unavailable - try again later.'
+    };
+    return {
+      type: 'HTTP',
+      title: `HTTP Error ${code}`,
+      detail: meanings[code] || `The server returned status code ${code}.`,
+      suggestion: 'Check if the URL is correct and points to a direct file (not a web page).'
+    };
+  }
+  
+  // Timeout
+  if (msg.includes('timeout') || msg.includes('Timeout')) {
+    return {
+      type: 'TIMEOUT',
+      title: 'Request Timed Out',
+      detail: 'The download took too long and was cancelled.',
+      suggestion: 'Check your internet connection or try a closer server.'
+    };
+  }
+  
+  // Generic
+  return {
+    type: 'UNKNOWN',
+    title: 'Download Failed',
+    detail: msg,
+    suggestion: 'Using backup vocabulary instead.'
+  };
+}
+
+async function loadVocabulary() {
+  funnelStatus.textContent = 'Loading vocabulary...';
+  funnelError.style.display = 'none';
+  funnelInfo.style.display = 'none';
+  vocabularyLoadError = null;
+  
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+    
+    const response = await fetch(VOCABULARY_URL, { signal: controller.signal });
+    clearTimeout(timeoutId);
+    
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    const text = await response.text();
+    
+    // Check if we got actual file content (not an HTML page)
+    if (text.length > 1000 && !text.includes('<!DOCTYPE html>') && !text.includes('<html')) {
+      funnelStatus.textContent = '✓ Vocabulary loaded from URL';
+      isUsingBackup = false;
+      funnelInfo.innerHTML = `<strong>✓ Loaded from URL</strong><br>Using full vocabulary from ${VOCABULARY_URL}`;
+      funnelInfo.style.display = 'block';
+      return;
+    } else {
+      throw new Error('URL returned an HTML page instead of a text file. LimeWire share links are web pages, not direct file downloads.');
+    }
+  } catch (e) {
+    const classified = classifyFetchError(e);
+    vocabularyLoadError = classified;
+    isUsingBackup = true;
+    currentVocabulary = DEFAULT_VOCABULARY;
+    
+    funnelError.innerHTML = `
+      <strong>${classified.title}</strong><br>
+      ${classified.detail}<br><br>
+      <strong>Suggestion:</strong> ${classified.suggestion}<br><br>
+      <em>Using backup vocabulary (${Object.keys(DEFAULT_VOCABULARY).length} categories) instead.</em>
+    `;
+    funnelError.style.display = 'block';
+    funnelStatus.textContent = '⚠ Using backup vocabulary';
+  }
+}
+
+funnelCancel.addEventListener('click', () => {
+  discoveryPanel.style.display = 'none';
+  document.getElementById('submit-btn').disabled = false;
+  objectNameInput.disabled = false;
+});
+
+funnelBack.addEventListener('click', () => {
+  // Go back to Pass 1 without re-clicking Auto-Detect
+  if (funnelState.step === 2) {
+    funnelState.subCategory = null;
+    runPass1();
+  }
+});
+
+async function runPass1() {
+  funnelState.step = 1;
+  funnelStep.textContent = 'Step 1: Select Sub-Category';
+  funnelBack.style.display = 'none';
+  funnelGrid.innerHTML = '<div style="text-align:center; padding:20px; color:#6b7280;">Analyzing image for categories...</div>';
+  
+  const criteria = {};
+  Object.keys(currentVocabulary).forEach(k => criteria[k] = k);
+  
+  try {
+    const ans = await callDecisions(funnelState.base64Image, {
+      sub_category: { type: "choice", instructions: "Which of the following sub-categories best describes the main subject of this image?", criteria }
+    });
+    
+    const { probs } = getProbs(ans.sub_category, Object.keys(currentVocabulary));
+    const sorted = Object.entries(probs).sort((a,b) => b[1] - a[1]).slice(0, 5);
+    renderFunnelCards(sorted, (choice) => {
+      funnelState.subCategory = choice;
+      runPass2(choice);
+    });
+  } catch (e) {
+    funnelGrid.innerHTML = '';
+    funnelError.innerHTML = `<strong>API Error in Pass 1:</strong><br>${e.message}`;
+    funnelError.style.display = 'block';
+  }
+}
+
+async function runPass2(subCategory) {
+  funnelState.step = 2;
+  funnelStep.textContent = `Step 2: Select Specific Object (${subCategory})`;
+  funnelBack.style.display = 'block'; // Show back button to return to Pass 1
+  funnelGrid.innerHTML = '<div style="text-align:center; padding:20px; color:#6b7280;">Analyzing image for specific objects...</div>';
+  funnelError.style.display = 'none';
+  
+  const items = currentVocabulary[subCategory] || [];
+  if (items.length === 0) {
+    funnelGrid.innerHTML = '<div style="color:red; padding:10px;">No items found for this category.</div>';
+    return;
+  }
+  
+  const criteria = {};
+  items.forEach(i => criteria[i] = i);
+  
+  try {
+    const ans = await callDecisions(funnelState.base64Image, {
+      specific_object: { type: "choice", instructions: `Which of the following specific objects from the "${subCategory}" category is present in this image?`, criteria }
+    });
+    
+    const { probs } = getProbs(ans.specific_object, items);
+    const sorted = Object.entries(probs).sort((a,b) => b[1] - a[1]).slice(0, 5);
+    renderFunnelCards(sorted, (choice) => {
+      objectNameInput.value = choice;
+      discoveryPanel.style.display = 'none';
+      document.getElementById('submit-btn').disabled = false;
+      objectNameInput.disabled = false;
+      document.getElementById('submit-btn').click(); // Auto-trigger segmentation
+    });
+  } catch (e) {
+    funnelGrid.innerHTML = '';
+    funnelError.innerHTML = `<strong>API Error in Pass 2:</strong><br>${e.message}`;
+    funnelError.style.display = 'block';
+  }
+}
+
+function renderFunnelCards(sortedList, onSelect) {
+  funnelGrid.innerHTML = '';
+  sortedList.forEach(([name, prob]) => {
+    const card = document.createElement('div');
+    card.className = 'funnel-card';
+    card.innerHTML = `<span class="name">${name}</span><span class="prob">${(prob * 100).toFixed(1)}%</span>`;
+    card.addEventListener('click', () => {
+      document.querySelectorAll('.funnel-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      setTimeout(() => onSelect(name), 200);
+    });
+    funnelGrid.appendChild(card);
+  });
+}
+
+async function callDecisions(imageUrl, questions) {
+  const payload = {
+    model: MODEL,
+    state: [{ type: "image_url", image_url: { url: imageUrl } }],
+    questions
+  };
+  const response = await fetch("https://openrouter.ai/api/v1/decisions", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${apiKeyInput.value.trim()}`, "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const data = await response.json();
+  if (!data.answers) throw new Error(data.error?.message || JSON.stringify(data));
+  return data.answers;
+}
+
+// --- EXISTING SEGMENTATION LOGIC ---
+const GRID_ORDER = ["Top-Left","Top-Center","Top-Right","Middle-Left","Center","Middle-Right","Bottom-Left","Bottom-Center","Bottom-Right"];
+const GRID_CENTERS = {
+  "Top-Left":{x:100/6,y:100/6},"Top-Center":{x:50,y:100/6},"Top-Right":{x:500/6,y:100/6},
+  "Middle-Left":{x:100/6,y:50},"Center":{x:50,y:50},"Middle-Right":{x:500/6,y:50},
+  "Bottom-Left":{x:100/6,y:500/6},"Bottom-Center":{x:50,y:500/6},"Bottom-Right":{x:500/6,y:500/6}
+};
+const AREA_ORDER = ["Tiny (<10%)","Small (10-30%)","Medium (30-50%)","Large (>50%)"];
+const AREA_SIZES = { "Tiny (<10%)":22, "Small (10-30%)":45, "Medium (30-50%)":63, "Large (>50%)":84 };
+const BLOCKS = [
+  { r0:0, c0:0, label:"Top-Left" }, { r0:0, c0:1, label:"Top-Right" },
+  { r0:1, c0:0, label:"Bottom-Left" }, { r0:1, c0:1, label:"Bottom-Right" }
+];
+
+function gridQuestion(obj) {
+  return { type:"choice",
+    instructions:`The image is divided into a 3x3 grid of 9 equal regions. In which region is the largest ${obj} primarily located?`,
+    criteria:{ "Top-Left":"Top row, left column","Top-Center":"Top row, middle column","Top-Right":"Top row, right column","Middle-Left":"Middle row, left column","Center":"Middle row, middle column (dead center)","Middle-Right":"Middle row, right column","Bottom-Left":"Bottom row, left column","Bottom-Center":"Bottom row, middle column","Bottom-Right":"Bottom row, right column" } };
+}
+function areaQuestion(obj) {
+  return { type:"choice",
+    instructions:`What percentage of the total image area does the main ${obj} occupy?`,
+    criteria:{ "Tiny (<10%)":"Less than 10% of image","Small (10-30%)":"Between 10% and 30%","Medium (30-50%)":"Between 30% and 50%","Large (>50%)":"More than 50%" } };
+}
+
+try { if (typeof(Storage)!=="undefined" && window.localStorage) apiKeyInput.value = window.localStorage.getItem('openrouter_api_key')||''; } catch(e){}
+apiKeyInput.addEventListener('input', () => { try { if (typeof(Storage)!=="undefined" && window.localStorage) window.localStorage.setItem('openrouter_api_key', apiKeyInput.value); } catch(e){} });
+
+function resetOverlays() {
+  bbox.style.display='none'; gridOverlay.style.display='none';
+  cutLayer.style.display='none'; cutLayer.innerHTML='';
+  orangeBox.style.display='none'; commitBox.style.display='none';
+  commitReadout.innerHTML=''; refineSection.style.display='none';
+  skipNote.style.display='none';
+}
+imageInput.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = (ev) => { 
+      preview.src = ev.target.result; 
+      imageContainer.style.display='block'; 
+      legend.style.display='flex'; 
+      boxControls.style.display='flex';
+      toggleGreen.checked = true; toggleOrange.checked = true; toggleBlue.checked = true;
+      bbox.style.display='block'; orangeBox.style.display='block'; commitBox.style.display='block';
+      resetOverlays(); 
+      statusEl.textContent=''; 
+    };
+    reader.readAsDataURL(file);
+  } else { 
+    imageContainer.style.display='none'; 
+    legend.style.display='none'; 
+    boxControls.style.display='none';
+  }
+});
+
+function getProbs(answer, order) {
+  const raw = answer?.probabilities; const out = {}; let sum = 0;
+  if (raw) for (const k of order) { const p = (typeof raw[k]==='number' && isFinite(raw[k]) && raw[k]>=0) ? raw[k] : 0; out[k]=p; sum+=p; }
+  if (sum<=0) { const c = answer?.choice; for (const k of order) out[k] = (k===c)?1:0; sum=1; }
+  return { probs: out, sum };
+}
+function renderDistribution(id, probs, order, winner) {
+  let html='';
+  for (const k of order) {
+    const pct=(probs[k]*100).toFixed(1), win=(k===winner);
+    html += `<div class="dist-row${win?' win':''}"><div class="dist-head"><span class="dist-name">${win?'✓ ':''}${k}</span><span class="dist-pct">${pct}%</span></div><div class="bar"><div class="bar-fill" style="width:${Math.min(100,probs[k]*100)}%"></div></div></div>`;
+  }
+  document.getElementById(id).innerHTML = html;
+}
+function renderGridOverlay(probs) {
+  let html='';
+  for (const k of GRID_ORDER) html += `<div class="grid-cell" style="background:rgba(22,163,74,${(probs[k]*0.4).toFixed(3)})"><span>${(probs[k]*100).toFixed(0)}%</span></div>`;
+  gridOverlay.innerHTML = html; gridOverlay.style.display='grid';
+}
+function weightedBox(probs, sum, aProbs, aSum) {
+  let cx=0, cy=0;
+  for (const k of GRID_ORDER){ cx+=probs[k]*GRID_CENTERS[k].x; cy+=probs[k]*GRID_CENTERS[k].y; }
+  cx/=sum; cy/=sum;
+  let size=0; for (const k of AREA_ORDER) size+=aProbs[k]*AREA_SIZES[k]; size/=aSum;
+  size=Math.min(100,Math.max(8,size));
+  const left=Math.min(Math.max(0,cx-size/2),100-size), top=Math.min(Math.max(0,cy-size/2),100-size);
+  return { left, top, size, cx, cy };
+}
+function drawWeightedBoundingBox(locProbs, locSum, areaProbs, areaSum, objName) {
+  const b = weightedBox(locProbs, locSum, areaProbs, areaSum);
+  bbox.style.left=b.left+'%'; bbox.style.top=b.top+'%'; bbox.style.width=b.size+'%'; bbox.style.height=b.size+'%';
+  updateArea(areaGreenEl, b.size, b.size);
+  bboxLabel.textContent=objName; bbox.style.display='block';
+  document.getElementById('weighted-center').innerHTML = `Probability-weighted center (seed point): <strong>(${b.cx.toFixed(1)}%, ${b.cy.toFixed(1)}%)</strong>`;
+  document.getElementById('weighted-size').innerHTML = `Probability-weighted box size: <strong>${b.size.toFixed(1)}% × ${b.size.toFixed(1)}%</strong> of image`;
+  return b;
+}
+
+function touchedRanges(left, top, size) {
+  const cell=100/3; let r0=-1,r1=-1,c0=-1,c1=-1;
+  for (let r=0;r<3;r++){ const oy=Math.min(top+size,(r+1)*cell)-Math.max(top,r*cell); if (oy>0.1){ if(r0<0)r0=r; r1=r; } }
+  for (let c=0;c<3;c++){ const ox=Math.min(left+size,(c+1)*cell)-Math.max(left,c*cell); if (ox>0.1){ if(c0<0)c0=c; c1=c; } }
+  if (r0<0){ r0=0;r1=0; } if (c0<0){ c0=0;c1=0; }
+  const rows=r1-r0+1, cols=c1-c0+1;
+  return { r0, c0, rows, cols, count: rows*cols };
+}
+function makeBlock(r0, c0, rows, cols, label, mode) {
+  const cell=100/3; const cells=[];
+  for (let r=r0;r<r0+rows;r++) for (let c=c0;c<c0+cols;c++) cells.push(GRID_ORDER[r*3+c]);
+  return { r0, c0, rows, cols, label, mode, count: rows*cols, x:c0*cell, y:r0*cell, w:cols*cell, h:rows*cell, cells };
+}
+function nearestFourBlock(cx, cy) {
+  let best=null, bd=Infinity;
+  for (const b of BLOCKS) {
+    const bx=(b.c0+1)*100/3, by=(b.r0+1)*100/3;
+    const d=(bx-cx)**2+(by-cy)**2;
+    if (d<bd){ bd=d; best=b; }
+  }
+  return makeBlock(best.r0, best.c0, 2, 2, best.label, 'nearest');
+}
+function selectRefineBlock(green, t) {
+  if (t.count === 6) return makeBlock(t.r0, t.c0, t.rows, t.cols, `${t.rows}×${t.cols}`, 'exact');
+  return nearestFourBlock(green.cx, green.cy);
+}
+function blockTitle(block) {
+  return block.mode === 'exact' ? `${block.count} full cells · ${block.rows}×${block.cols}` : `${block.count} full cells · ${block.label}`;
+}
+function drawBlockOutline(block) {
+  cutLayer.innerHTML = `<div class="block-cell" style="left:${block.x}%; top:${block.y}%; width:${block.w}%; height:${block.h}%;">
+    <i class="gl v" style="left:33.333%"></i><i class="gl v" style="left:66.667%"></i>
+    <i class="gl h" style="top:33.333%"></i><i class="gl h" style="top:66.667%"></i>
+    <span class="block-badge">${blockTitle(block)}</span></div>`;
+  cutLayer.style.display='block';
+}
+function drawCommit(rect, label) {
+  commitBox.style.left=rect.x+'%'; commitBox.style.top=rect.y+'%';
+  commitBox.style.width=rect.w+'%'; commitBox.style.height=rect.h+'%';
+  updateArea(areaBlueEl, rect.w, rect.h);
+  commitLabel.textContent='committed · '+label;
+  commitBox.style.display='block';
+  commitReadout.innerHTML=`Committed (blue) region: <strong>${label}</strong> · (${rect.x.toFixed(1)}%, ${rect.y.toFixed(1)}%) → (${(rect.x+rect.w).toFixed(1)}%, ${(rect.y+rect.h).toFixed(1)}%)`;
+}
+async function cropBlock(dataUrl, block) {
+  const img = new Image();
+  await new Promise((res,rej)=>{ img.onload=res; img.onerror=()=>rej(new Error('Could not load image for cropping.')); img.src=dataUrl; });
+  const nw=img.naturalWidth, nh=img.naturalHeight;
+  const sx=Math.round(nw*block.c0/3), sy=Math.round(nh*block.r0/3);
+  const sw=Math.round(nw*(block.c0+block.cols)/3)-sx, sh=Math.round(nh*(block.r0+block.rows)/3)-sy;
+  const bc=document.createElement('canvas'); bc.width=Math.max(1,sw); bc.height=Math.max(1,sh);
+  const bctx=bc.getContext('2d'); bctx.fillStyle='#fff'; bctx.fillRect(0,0,bc.width,bc.height);
+  bctx.drawImage(img,sx,sy,sw,sh,0,0,bc.width,bc.height);
+  const parts=[];
+  for (let r=0;r<3;r++) for (let c=0;c<3;c++) {
+    const px=Math.round(bc.width*c/3), py=Math.round(bc.height*r/3);
+    const pw=Math.round(bc.width*(c+1)/3)-px, ph=Math.round(bc.height*(r+1)/3)-py;
+    const pc=document.createElement('canvas'); pc.width=Math.max(1,pw); pc.height=Math.max(1,ph);
+    const pctx=pc.getContext('2d'); pctx.fillStyle='#fff'; pctx.fillRect(0,0,pc.width,pc.height);
+    pctx.drawImage(bc,px,py,pw,ph,0,0,pc.width,pc.height);
+    parts.push({ name: GRID_ORDER[r*3+c], dataUrl: pc.toDataURL('image/png') });
+  }
+  return { blockUrl: bc.toDataURL('image/png'), parts };
+}
+async function refinementCall(apiKey, objName, blockUrl) {
+  const payload = { model: MODEL,
+    state:[ { type:"image_url", image_url:{ url: blockUrl } } ],
+    questions:{ spatial_grid: gridQuestion(objName), relative_area: areaQuestion(objName) } };
+  const response = await fetch("https://openrouter.ai/api/v1/decisions", { method:"POST",
+    headers:{ "Authorization":`Bearer ${apiKey}`, "Content-Type":"application/json" }, body: JSON.stringify(payload) });
+  const data = await response.json();
+  if (!data.answers) throw new Error(data.error?.message || JSON.stringify(data));
+  return data.answers;
+}
+function renderRefinement(block, crop, ans, objName) {
+  document.getElementById('block-img').src = crop.blockUrl;
+  document.getElementById('block-cap').textContent = blockTitle(block);
+  const note = document.getElementById('refine-note');
+  const kept = block.mode === 'exact'
+    ? `The green box spans <strong>6</strong> first-step cells, so kept <strong>exactly those 6 full cells</strong> (${block.cells.join(', ')}) as a ${block.rows}×${block.cols} block. The other 3 regions were ignored.`
+    : `Kept the <strong>${block.label}</strong> block of 4 full cells (${block.cells.join(', ')}) — the cells whose centers are nearest the green box center. The other 5 regions were ignored.`;
+  note.innerHTML = kept + ` The block was sent as <strong>one image</strong> and analyzed with the same 9-region + area questions as Pass 1; the orange box is the probability-weighted blend, shifted in one go. The 9 tiles below reassemble the full block.`;
+
+  const strip = document.getElementById('cuts-strip');
+  const oi = document.getElementById('orange-inner');
+  const heat = document.getElementById('subheat');
+
+  if (!ans) {
+    strip.innerHTML = crop.parts.map((p,i)=>`<div class="cut-thumb"><img src="${p.dataUrl}" alt="Part ${i+1}: ${p.name}"><div class="cap">#${i+1} ${p.name}</div></div>`).join('');
+    oi.style.display='none'; heat.innerHTML='';
+    document.getElementById('dist-blockgrid').innerHTML=''; document.getElementById('dist-subarea').innerHTML='';
+    document.getElementById('block-center-note').innerHTML=''; document.getElementById('orange-note').innerHTML='';
+    refineSection.style.display='block';
+    drawCommit({ x:block.x, y:block.y, w:block.w, h:block.h }, 'kept block (fallback)');
+    return;
+  }
+
+  const gridChoice = ans.spatial_grid?.choice || "Center";
+  const { probs:gp, sum:gs } = getProbs(ans.spatial_grid, GRID_ORDER);
+  const areaChoice = ans.relative_area?.choice || "Small (10-30%)";
+  const { probs:ap, sum:as } = getProbs(ans.relative_area, AREA_ORDER);
+
+  const b = weightedBox(gp, gs, ap, as);
+
+  heat.innerHTML = GRID_ORDER.map(k=>`<div style="background:rgba(234,88,12,${(gp[k]*0.35).toFixed(3)})"><span>${(gp[k]*100).toFixed(0)}%</span></div>`).join('');
+  oi.style.left=b.left+'%'; oi.style.top=b.top+'%'; oi.style.width=b.size+'%'; oi.style.height=b.size+'%'; oi.style.display='block';
+
+  const oLeft=block.x+b.left*block.w/100, oTop=block.y+b.top*block.h/100, oW=b.size*block.w/100, oH=b.size*block.h/100;
+  orangeBox.style.left=oLeft+'%'; orangeBox.style.top=oTop+'%'; orangeBox.style.width=oW+'%'; orangeBox.style.height=oH+'%';
+  updateArea(areaOrangeEl, oW, oH);
+  orangeLabel.textContent = objName+' · refined'; orangeBox.style.display='block';
+
+  const winIdx = GRID_ORDER.indexOf(gridChoice);
+  strip.innerHTML = crop.parts.map((p,i)=>`<div class="cut-thumb${i===winIdx?' win':''}"><img src="${p.dataUrl}" alt="Part ${i+1}: ${p.name}"><div class="cap">${i===winIdx?'✓ ':''}#${i+1} ${p.name}<br>${(gp[GRID_ORDER[i]]*100).toFixed(1)}%</div></div>`).join('');
+
+  renderDistribution('dist-blockgrid', gp, GRID_ORDER, gridChoice);
+  renderDistribution('dist-subarea', ap, AREA_ORDER, areaChoice);
+  document.getElementById('block-center-note').innerHTML = `Weighted center inside block: <strong style="color:#ea580c;">(${b.cx.toFixed(1)}%, ${b.cy.toFixed(1)}%)</strong> · weighted size <strong style="color:#ea580c;">${b.size.toFixed(1)}% × ${b.size.toFixed(1)}%</strong> of block`;
+  document.getElementById('orange-note').innerHTML = `Refined orange box in original image: center <strong style="color:#ea580c;">(${(oLeft+oW/2).toFixed(1)}%, ${(oTop+oH/2).toFixed(1)}%)</strong> · size <strong style="color:#ea580c;">${oW.toFixed(1)}% × ${oH.toFixed(1)}%</strong>`;
+  refineSection.style.display='block';
+
+  const t2 = touchedRanges(b.left, b.top, b.size);
+  const ux=t2.c0*100/3, uy=t2.r0*100/3, uw=t2.cols*100/3, uh=t2.rows*100/3;
+  drawCommit({ x:block.x+ux*block.w/100, y:block.y+uy*block.h/100, w:uw*block.w/100, h:uh*block.h/100 },
+    `${t2.count} sub-cells · ${t2.rows}×${t2.cols}`);
+}
+
+document.getElementById('submit-btn').addEventListener('click', async () => {
+  const apiKey=apiKeyInput.value.trim(), file=imageInput.files[0], objName=document.getElementById('object-name').value.trim();
+  const btn=document.getElementById('submit-btn'), resultCard=document.getElementById('result-card');
+  if (!apiKey||!file||!objName){ alert('Please fill in all fields and upload an image.'); return; }
+
+  btn.disabled=true; btn.textContent='Analyzing Spatial Properties...'; statusEl.textContent='Pass 1: analyzing 9 regions of the full image…';
+  resultCard.style.display='none'; resetOverlays();
+
+  const reader=new FileReader();
+  reader.onload=async (e)=>{
+    const base64Image=e.target.result;
+    const payload={ model: MODEL,
+      state:[{ type:"image_url", image_url:{ url:base64Image } }],
+      questions:{
+        object_exists:{ type:"noul", instructions:`Does the attached image contain a ${objName}?`, criteria:{ true:"Present", false:"Not present" } },
+        object_count:{ type:"choice", instructions:`How many ${objName}s are visible?`, criteria:{ "0":"None","1":"1","2":"2","3":"3","4+":"4+" } },
+        spatial_grid: gridQuestion(objName),
+        relative_area: areaQuestion(objName),
+        depth_layer:{ type:"score", instructions:`How close to the camera is the main ${objName}?`, criteria:["Background","Midground","Foreground"] },
+        orientation:{ type:"choice", instructions:`What is the dominant aspect ratio / orientation of the ${objName}?`,
+          criteria:{ "Horizontal":"Wider than tall","Vertical":"Taller than wide","Square/Clustered":"Roughly equal dimensions or scattered" } },
+        is_occluded:{ type:"noul", instructions:`Is the main ${objName} partially hidden behind another object or cut off by the image frame?`, criteria:{ true:"Yes, occluded or cut off", false:"No, fully visible" } }
+      } };
+    try {
+      const response=await fetch("https://openrouter.ai/api/v1/decisions",{ method:"POST", headers:{ "Authorization":`Bearer ${apiKey}`, "Content-Type":"application/json" }, body:JSON.stringify(payload) });
+      const data=await response.json();
+      if (data.answers) {
+        const ans=data.answers;
+        document.getElementById('res-obj').textContent=objName;
+        const prob=ans.object_exists?.noul||0;
+        document.getElementById('res-prob').textContent=(prob*100).toFixed(1)+"%";
+        document.getElementById('res-prob').className=prob>0.5?'prob high':'prob low';
+        document.getElementById('res-count').textContent=ans.object_count?.choice||"Unknown";
+
+        const locChoice=ans.spatial_grid?.choice||"Center";
+        const { probs:locProbs, sum:locSum }=getProbs(ans.spatial_grid, GRID_ORDER);
+        document.getElementById('meta-location').textContent=locChoice;
+        renderDistribution('dist-location', locProbs, GRID_ORDER, locChoice);
+
+        const areaChoice=ans.relative_area?.choice||"Small (10-30%)";
+        const { probs:areaProbs, sum:areaSum }=getProbs(ans.relative_area, AREA_ORDER);
+        document.getElementById('meta-area').textContent=areaChoice;
+        renderDistribution('dist-area', areaProbs, AREA_ORDER, areaChoice);
+
+        const oriChoice=ans.orientation?.choice||"-";
+        const oriProb=ans.orientation?.probabilities?.[oriChoice]||0;
+        document.getElementById('meta-orientation').textContent=oriChoice;
+        document.getElementById('meta-orientation-prob').textContent=`Confidence: ${(oriProb*100).toFixed(1)}%`;
+
+        if (ans.depth_layer?.probabilities){ let md="",mp=0; for (const [k,v] of Object.entries(ans.depth_layer.probabilities)) if(v>mp){mp=v;md=k;}
+          document.getElementById('meta-depth').textContent=md||"-"; document.getElementById('meta-depth-prob').textContent=`Confidence: ${(mp*100).toFixed(1)}%`; }
+
+        const occProb=ans.is_occluded?.noul||0, isOcc=occProb>0.5;
+        document.getElementById('meta-occlusion').innerHTML=isOcc?
+          `<span class="badge badge-yes">OCCLUDED</span> <span style="font-size:0.8em; color:#6b7280; margin-left:8px;">Probability: ${(occProb*100).toFixed(1)}%. Use Convex Hull.</span>`:
+          `<span class="badge badge-no">FULLY VISIBLE</span> <span style="font-size:0.8em; color:#6b7280; margin-left:8px;">Probability: ${((1-occProb)*100).toFixed(1)}%. Standard edge detection will work.</span>`;
+
+        renderGridOverlay(locProbs);
+        const green=drawWeightedBoundingBox(locProbs, locSum, areaProbs, areaSum, objName);
+        const t=touchedRanges(green.left, green.top, green.size);
+        document.getElementById('weighted-size').innerHTML += ` · covers <strong>${t.count}</strong> of 9 cells`;
+        resultCard.style.display='block';
+
+        if (t.count >= 9) {
+          skipNote.innerHTML = `Second pass skipped — the green box covers <strong>${t.count}</strong> of the 9 first-step cells (the whole image). There is no smaller region left to zoom into, so only the green first-pass box is shown.`;
+          skipNote.style.display='block';
+          drawCommit({ x:0, y:0, w:100, h:100 }, 'whole image');
+          statusEl.textContent=`Done · refinement skipped (green covers all ${t.count}) · blue = whole image.`;
+        } else {
+          skipNote.style.display='none';
+          const block=selectRefineBlock(green, t);
+          drawBlockOutline(block);
+          btn.textContent=`Refining ${block.count}-cell block (one image, same questions)...`;
+          statusEl.textContent=`Pass 2: kept ${block.count}-cell ${block.rows}×${block.cols} block (${block.mode==='exact'?'exact covered cells':'nearest-center 4 cells'}) — sending as one image…`;
+          try {
+            const crop=await cropBlock(base64Image, block);
+            try {
+              const ans2=await refinementCall(apiKey, objName, crop.blockUrl);
+              renderRefinement(block, crop, ans2, objName);
+              statusEl.textContent=`Done · green = first guess · orange = refined · blue = committed full-cell boundary.`;
+            } catch (refErr) {
+              renderRefinement(block, crop, null, objName);
+              document.getElementById('refine-note').innerHTML += `<br><strong>Refinement call failed:</strong> ${refErr.message}. The orange block outline is still shown.`;
+              statusEl.textContent='Pass 2 failed — green box, block outline and blue kept-block boundary remain.';
+            }
+          } catch (cropErr) {
+            document.getElementById('refine-note').textContent=`Cropping failed: ${cropErr.message}`;
+            document.getElementById('cuts-strip').innerHTML=''; document.getElementById('dist-blockgrid').innerHTML=''; document.getElementById('dist-subarea').innerHTML='';
+            document.getElementById('block-center-note').innerHTML=''; document.getElementById('orange-note').innerHTML='';
+            document.getElementById('subheat').innerHTML=''; document.getElementById('orange-inner').style.display='none';
+            refineSection.style.display='block';
+            drawCommit({ x:block.x, y:block.y, w:block.w, h:block.h }, 'kept block (fallback)');
+            statusEl.textContent='Cropping failed — green box and blue kept-block boundary remain.';
+          }
+        }
+      } else {
+        alert('API Error: '+(data.error?.message||JSON.stringify(data)));
+        statusEl.textContent='';
+      }
+    } catch (err) {
+      alert('Network error: '+err.message); statusEl.textContent='';
+    } finally {
+      btn.disabled=false; btn.textContent='Analyze Spatial Properties';
+    }
+  };
+  reader.readAsDataURL(file);
+});
+</script>
+</body>
+</html>
