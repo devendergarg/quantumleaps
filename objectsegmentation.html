@@ -582,7 +582,19 @@ apiKeyInput.addEventListener('input', () => { try { if (typeof(Storage)!=="undef
 function resetOverlays() {
   bbox.style.display='none'; gridOverlay.style.display='none';
   cutLayer.style.display='none'; cutLayer.innerHTML='';
-  orangeBox.style.display='none'; commitBox.style.display='none';
+  orangeBox.style.display='none'; orangeBox.style.left=''; orangeBox.style.top=''; orangeBox.style.width=''; orangeBox.style.height='';
+  areaOrangeEl.textContent='0.0%';
+  document.getElementById('block-img').removeAttribute('src');
+  document.getElementById('block-cap').textContent='kept block';
+  document.getElementById('cuts-strip').innerHTML='';
+  document.getElementById('subheat').innerHTML='';
+  document.getElementById('orange-inner').style.display='none';
+  document.getElementById('dist-blockgrid').innerHTML='';
+  document.getElementById('dist-subarea').innerHTML='';
+  document.getElementById('block-center-note').innerHTML='';
+  document.getElementById('orange-note').innerHTML='';
+  document.getElementById('refine-note').innerHTML='';
+  commitBox.style.display='none';
   commitReadout.innerHTML=''; refineSection.style.display='none';
   skipNote.style.display='none';
 }
@@ -836,10 +848,29 @@ document.getElementById('submit-btn').addEventListener('click', async () => {
         resultCard.style.display='block';
 
         if (t.count >= 9) {
-          skipNote.innerHTML = `Second pass skipped — the green box covers <strong>${t.count}</strong> of the 9 first-step cells (the whole image). There is no smaller region left to zoom into, so only the green first-pass box is shown.`;
-          skipNote.style.display='block';
-          drawCommit({ x:0, y:0, w:100, h:100 }, 'whole image');
-          statusEl.textContent=`Done · refinement skipped (green covers all ${t.count}) · blue = whole image.`;
+          // Sort grid probabilities ascending and take the 8 lowest out of 9
+          const sortedProbs = GRID_ORDER
+            .map(k => ({ name: k, pct: (locProbs[k] / locSum) * 100 }))
+            .sort((a, b) => a.pct - b.pct);
+
+          const lowest8 = sortedProbs.slice(0, 8);
+          const sum8 = lowest8.reduce((acc, item) => acc + item.pct, 0);
+          const padPct = sum8 / 2;
+          // Padding scaled relative to the green box size, not the whole image
+          const pad = green.size * (padPct / 100);
+
+          // Green box + padding on all sides (clamped to image bounds [0, 100])
+          const bx = Math.max(0, green.left - pad);
+          const by = Math.max(0, green.top - pad);
+          const br = Math.min(100, green.left + green.size + pad);
+          const bb = Math.min(100, green.top + green.size + pad);
+          const bw = br - bx;
+          const bh = bb - by;
+
+          skipNote.innerHTML = `Second pass skipped — the green box covers <strong>${t.count}</strong> of the 9 first-step cells. Blue box = green box + <strong>${padPct.toFixed(1)}%</strong> of green box size (${pad.toFixed(1)}% of image) all-sided padding (sum of 8 lowest cells: ${sum8.toFixed(1)}% ÷ 2).`;
+          skipNote.style.display = 'block';
+          drawCommit({ x: bx, y: by, w: bw, h: bh }, `green + ${padPct.toFixed(1)}% of green`);
+          statusEl.textContent = `Done · refinement skipped (green covers all ${t.count}) · blue = green + ${padPct.toFixed(1)}% of green size.`;
         } else {
           skipNote.style.display='none';
           const block=selectRefineBlock(green, t);
