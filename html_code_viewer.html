@@ -1,16 +1,540 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>HTML Code Viewer</title><style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f3f4f6;color:#111827}body{display:flex;flex-direction:column;overflow:hidden}.topbar{padding:9px 10px;background:#fff;border-bottom:1px solid #d1d5db;display:flex;gap:7px;align-items:center;flex-wrap:wrap}.title{font-weight:700;font-size:18px;margin-right:auto}button,select{height:37px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:0 11px;font-size:14px;color:#111827}button{cursor:pointer}.primary{background:#111827;color:#fff;border-color:#111827}.main{flex:1;min-height:0;display:flex;flex-direction:column;padding:9px;gap:9px}.panel{min-height:0;display:flex;flex-direction:column;background:#fff;border:1px solid #d1d5db;border-radius:11px;overflow:hidden;flex:1}.panelhead{height:41px;flex:none;display:flex;align-items:center;padding:0 9px;border-bottom:1px solid #e5e7eb;font-size:14px;font-weight:650}.actions{margin-left:auto;display:flex;gap:5px}.actions button{height:29px;padding:0 8px;font-size:12px}.status{font-size:11px;color:#64748b;margin-left:7px}.editorCodeWrap{flex:1;min-height:0;display:flex;overflow:hidden;background:#fbfbfc}.lineNumbers{flex:none;width:42px;overflow:hidden;padding:14px 7px 14px 0;text-align:right;border-right:1px solid #e5e7eb;background:#f1f3f5;color:#94a3b8;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;user-select:none;white-space:pre}.lineNumbers span{display:block;height:1.55em}.editorCodeWrap #code{flex:1;width:0;resize:none;border:0;outline:0;padding:14px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;background:#fbfbfc;color:#111827;tab-size:2}.previewWrap{position:relative;flex:1;background:#e5e7eb;min-height:180px}#preview{width:100%;height:100%;border:0;background:#fff;display:block}.consoleWrap{height:150px;flex:none;border-top:1px solid #d1d5db;background:#0f172a;display:flex;flex-direction:column}.consoleHead{height:34px;flex:none;display:flex;align-items:center;padding:0 9px;color:#e5e7eb;font-size:12px;font-weight:650;border-bottom:1px solid #334155}.consoleHead button{height:25px;padding:0 8px;font-size:11px;margin-left:auto;background:#1e293b;color:#e5e7eb;border-color:#475569}.consoleBody{flex:1;min-height:0;overflow:auto;padding:7px 9px;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}.consoleLine{white-space:pre-wrap;word-break:break-word;padding:2px 0}.consoleLine.log{color:#e2e8f0}.consoleLine.warn{color:#facc15}.consoleLine.error{color:#f87171}.consoleLine.info{color:#93c5fd}.consoleEmpty{color:#64748b}@media(orientation:landscape) and (max-height:600px){.main{flex-direction:row}}@media(max-width:600px){.topbar{padding:7px}.title{width:100%;font-size:17px}.topbar button,.topbar select{flex:1;min-width:0}.main{padding:7px}.lineNumbers{width:38px;padding-right:6px;font-size:12px}.editorCodeWrap #code{font-size:12px}.panelhead{padding:0 8px}.actions button{padding:0 7px}.consoleWrap{height:125px}}
-</style></head><body>
-<div class="topbar"><div class="title">HTML Code Viewer</div><select id="viewMode"><option value="split">Split View</option><option value="editor">Editor Only</option><option value="preview">Preview Only</option></select><button class="primary" id="runBtn">▶ Run</button><button id="clearBtn">Clear</button><button id="saveBtn">Save HTML</button></div>
-<div class="main" id="main"><section class="panel" id="editorPanel"><div class="panelhead">HTML<span class="status" id="status">Ready</span><div class="actions"><button id="undoBtn">Undo</button><button id="redoBtn">Redo</button><button id="copyBtn">Copy</button></div></div><div class="editorCodeWrap"><div class="lineNumbers" id="lineNumbers" aria-hidden="true"></div><textarea id="code" spellcheck="false"><!DOCTYPE html>
-<html><head><meta charset="UTF-8"><title>My Page</title><style>body{font-family:Arial,sans-serif;text-align:center;padding:40px;background:#f4f4f4}h1{color:#2563eb}button{padding:10px 18px;border:0;border-radius:8px;background:#2563eb;color:white;cursor:pointer}</style></head><body><h1>Hello from HTML Viewer</h1><p>Edit the HTML and press Run.</p><button onclick="alert('It works!')">Test Button</button></body></html></textarea></div></section>
-<section class="panel" id="previewPanel"><div class="panelhead">Preview<span class="status">Sandboxed</span><div class="actions"><button id="refreshBtn">Refresh</button><button id="fullscreenBtn">Fullscreen</button></div></div><div class="previewWrap"><iframe id="preview" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads"></iframe></div><div class="consoleWrap"><div class="consoleHead">Console<button id="clearConsoleBtn">Clear</button></div><div class="consoleBody" id="consoleBody"><div class="consoleEmpty">Console output will appear here.</div></div></div></section></div>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>HTML Code Viewer · tabbed</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; width: 100%; height: 100%;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #f3f4f6; color: #111827;
+    }
+    body { display: flex; flex-direction: column; overflow: hidden; }
+
+    .topbar {
+      padding: 9px 10px; background: #fff; border-bottom: 1px solid #d1d5db;
+      display: flex; gap: 7px; align-items: center; flex-wrap: wrap;
+    }
+    .title { font-weight: 700; font-size: 18px; margin-right: auto; }
+    button, select {
+      height: 37px; border: 1px solid #cbd5e1; border-radius: 8px;
+      background: #fff; padding: 0 11px; font-size: 14px; color: #111827;
+    }
+    button { cursor: pointer; }
+    .primary { background: #111827; color: #fff; border-color: #111827; }
+
+    .main {
+      flex: 1; min-height: 0; display: flex; flex-direction: column;
+      padding: 9px; gap: 9px;
+    }
+
+    /* SINGLE panel – holds tab bar and content */
+    .panel {
+      min-height: 0; display: flex; flex-direction: column;
+      background: #fff; border: 1px solid #d1d5db; border-radius: 11px;
+      overflow: hidden; flex: 1;
+    }
+
+    .panelhead {
+      height: 41px; flex: none; display: flex; align-items: center;
+      padding: 0 9px; border-bottom: 1px solid #e5e7eb;
+      font-size: 14px; font-weight: 650;
+      /* we keep the tab bar inside panelhead */
+      gap: 4px;
+    }
+
+    /* tab switches */
+    .tab-group {
+      display: flex; gap: 2px; margin-left: 4px;
+    }
+    .tab-btn {
+      height: 31px; padding: 0 14px; border-radius: 8px 8px 0 0;
+      background: #f8fafc; border: 1px solid #d1d5db; border-bottom: none;
+      font-size: 13px; font-weight: 600; color: #475569;
+      cursor: pointer; transition: 0.1s ease;
+      margin-bottom: -1px;
+    }
+    .tab-btn.active {
+      background: #ffffff; border-bottom: 2px solid #111827;
+      color: #111827; font-weight: 700;
+    }
+    .tab-btn:not(.active):hover {
+      background: #eef2f6;
+    }
+
+    .actions { margin-left: auto; display: flex; gap: 5px; }
+    .actions button { height: 29px; padding: 0 8px; font-size: 12px; }
+    .status { font-size: 11px; color: #64748b; margin-left: 7px; }
+
+    /* ---- editor pane (the old editorPanel content) ---- */
+    .editorCodeWrap {
+      flex: 1; min-height: 0; display: flex; overflow: hidden;
+      background: #fbfbfc;
+    }
+    .lineNumbers {
+      flex: none; width: 42px; overflow: hidden;
+      padding: 14px 7px 14px 0; text-align: right;
+      border-right: 1px solid #e5e7eb; background: #f1f3f5;
+      color: #94a3b8;
+      font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      user-select: none; white-space: pre;
+    }
+    .lineNumbers span { display: block; height: 1.55em; }
+    .editorCodeWrap #code {
+      flex: 1; width: 0; resize: none; border: 0; outline: 0;
+      padding: 14px;
+      font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: #fbfbfc; color: #111827; tab-size: 2;
+    }
+
+    /* ---- preview pane (the old previewPanel content) ---- */
+    .previewContainer {
+      display: flex; flex-direction: column;
+      flex: 1; min-height: 0;
+    }
+    .previewWrap {
+      position: relative; flex: 1; background: #e5e7eb; min-height: 180px;
+    }
+    #preview {
+      width: 100%; height: 100%; border: 0; background: #fff; display: block;
+    }
+
+    /* console – always inside preview tab */
+    .consoleWrap {
+      height: 150px; flex: none; border-top: 1px solid #d1d5db;
+      background: #0f172a; display: flex; flex-direction: column;
+    }
+    .consoleHead {
+      height: 34px; flex: none; display: flex; align-items: center;
+      padding: 0 9px; color: #e5e7eb; font-size: 12px;
+      font-weight: 650; border-bottom: 1px solid #334155;
+    }
+    .consoleHead button {
+      height: 25px; padding: 0 8px; font-size: 11px; margin-left: auto;
+      background: #1e293b; color: #e5e7eb; border-color: #475569;
+    }
+    .consoleBody {
+      flex: 1; min-height: 0; overflow: auto; padding: 7px 9px;
+      font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .consoleLine {
+      white-space: pre-wrap; word-break: break-word; padding: 2px 0;
+    }
+    .consoleLine.log { color: #e2e8f0; }
+    .consoleLine.warn { color: #facc15; }
+    .consoleLine.error { color: #f87171; }
+    .consoleLine.info { color: #93c5fd; }
+    .consoleEmpty { color: #64748b; }
+
+    /* visibility toggles (tab content) */
+    .editor-tab-content,
+    .preview-tab-content {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+    }
+    .editor-tab-content.active,
+    .preview-tab-content.active {
+      display: flex;
+    }
+
+    /* we must hide the old panels completely */
+    #editorPanel, #previewPanel { display: none; }
+
+    /* ---- responsive (same breakpoints as original, adapted) ---- */
+    @media (orientation: landscape) and (max-height: 600px) {
+      .main { flex-direction: row; }
+      /* no longer relevant for the old split, but we keep layout sane */
+    }
+    @media (max-width: 600px) {
+      .topbar { padding: 7px; }
+      .title { width: 100%; font-size: 17px; }
+      .topbar button, .topbar select { flex: 1; min-width: 0; }
+      .main { padding: 7px; }
+      .lineNumbers { width: 38px; padding-right: 6px; font-size: 12px; }
+      .editorCodeWrap #code { font-size: 12px; }
+      .panelhead { padding: 0 8px; }
+      .actions button { padding: 0 7px; }
+      .consoleWrap { height: 125px; }
+      .tab-btn { padding: 0 10px; font-size: 12px; height: 29px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="title">HTML Code Viewer</div>
+  <select id="viewMode">
+    <option value="split">Split View</option>
+    <option value="editor">Editor Only</option>
+    <option value="preview">Preview Only</option>
+  </select>
+  <button class="primary" id="runBtn">▶ Run</button>
+  <button id="clearBtn">Clear</button>
+  <button id="saveBtn">Save HTML</button>
+</div>
+
+<!-- One main panel, with tabs -->
+<div class="main" id="main">
+  <section class="panel" id="singlePanel">
+    <!-- header with tabs + actions -->
+    <div class="panelhead">
+      <div class="tab-group">
+        <button class="tab-btn active" id="tabEditor">HTML</button>
+        <button class="tab-btn" id="tabPreview">Preview</button>
+      </div>
+      <span class="status" id="status">Ready</span>
+      <!-- actions depend on active tab, we'll swap them via JS -->
+      <div class="actions" id="tabActions">
+        <!-- populated dynamically -->
+      </div>
+    </div>
+
+    <!-- EDITOR TAB content -->
+    <div class="editor-tab-content active" id="editorTabContent">
+      <div class="editorCodeWrap">
+        <div class="lineNumbers" id="lineNumbers" aria-hidden="true"></div>
+        <textarea id="code" spellcheck="false"><!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>My Page</title><style>body{font-family:Arial,sans-serif;text-align:center;padding:40px;background:#f4f4f4}h1{color:#2563eb}button{padding:10px 18px;border:0;border-radius:8px;background:#2563eb;color:white;cursor:pointer}</style></head><body><h1>Hello from HTML Viewer</h1><p>Edit the HTML and press Run.</p><button onclick="alert('It works!')">Test Button</button></body></html></textarea>
+      </div>
+    </div>
+
+    <!-- PREVIEW TAB content -->
+    <div class="preview-tab-content" id="previewTabContent">
+      <div class="previewContainer">
+        <div class="previewWrap">
+          <iframe id="preview" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads"></iframe>
+        </div>
+        <div class="consoleWrap">
+          <div class="consoleHead">
+            Console
+            <button id="clearConsoleBtn">Clear</button>
+          </div>
+          <div class="consoleBody" id="consoleBody">
+            <div class="consoleEmpty">Console output will appear here.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- hidden original panels (kept for compatibility – but not used) -->
+<!-- they must not appear visually -->
+<div style="display:none;" id="editorPanel"></div>
+<div style="display:none;" id="previewPanel"></div>
+
 <script>
-const code=document.getElementById('code'),lineNumbers=document.getElementById('lineNumbers'),preview=document.getElementById('preview'),main=document.getElementById('main'),editorPanel=document.getElementById('editorPanel'),previewPanel=document.getElementById('previewPanel'),status=document.getElementById('status'),viewMode=document.getElementById('viewMode'),consoleBody=document.getElementById('consoleBody');let history=[],historyIndex=-1,restoring=false,timer;
-function setStatus(x){status.textContent=x}function updateLineNumbers(){const n=Math.max(1,code.value.split('\n').length);lineNumbers.innerHTML=Array.from({length:n},(_,i)=>'<span>'+(i+1)+'</span>').join('')}function addConsole(type,text){if(consoleBody.querySelector('.consoleEmpty'))consoleBody.innerHTML='';const line=document.createElement('div');line.className='consoleLine '+type;line.textContent=text;consoleBody.appendChild(line);consoleBody.scrollTop=consoleBody.scrollHeight}function clearConsole(){consoleBody.innerHTML='<div class="consoleEmpty">Console output will appear here.</div>'}function buildSrcdoc(src){const bridge=`<script>(function(){function serialize(v){try{if(typeof v==='string')return v;if(v instanceof Error)return v.stack||v.message;return JSON.stringify(v,(k,val)=>typeof val==='bigint'?val.toString()+'n':val)}catch(e){return String(v)}}function send(type,args){parent.postMessage({source:'html-viewer-console',type:type,args:Array.from(args).map(serialize)},'*')}['log','warn','error'].forEach(type=>{const old=console[type];console[type]=function(){send(type,arguments);old.apply(console,arguments)}});window.addEventListener('error',e=>send('error',[e.error||e.message+' at '+e.filename+':'+e.lineno+':'+e.colno]));window.addEventListener('unhandledrejection',e=>send('error',[e.reason instanceof Error?e.reason:(e.reason??'Unhandled promise rejection')]));})();<\/script>`;const m=src.match(/<head[^>]*>/i);if(m)return src.slice(0,m.index+m[0].length)+bridge+src.slice(m.index+m[0].length);const b=src.match(/<body[^>]*>/i);if(b)return src.slice(0,b.index)+bridge+src.slice(b.index);return bridge+src}function pushHistory(v){if(restoring||history[historyIndex]===v)return;history=history.slice(0,historyIndex+1);history.push(v);if(history.length>100)history.shift();historyIndex=history.length-1}function saveLocal(){localStorage.setItem('html-viewer-code',code.value)}function run(){clearTimeout(timer);timer=setTimeout(()=>{clearConsole();preview.srcdoc=buildSrcdoc(code.value);saveLocal();setStatus('Rendered')},60)}function setMode(m){editorPanel.style.display=m==='preview'?'none':'flex';previewPanel.style.display=m==='editor'?'none':'flex';if(m==='split')main.style.flexDirection=innerWidth>innerHeight?'row':'column';else main.style.flexDirection='column'}
-code.addEventListener('scroll',()=>{lineNumbers.scrollTop=code.scrollTop});code.addEventListener('input',updateLineNumbers);const saved=localStorage.getItem('html-viewer-code');if(saved!==null)code.value=saved;updateLineNumbers();pushHistory(code.value);setMode('split');run();
-window.addEventListener('message',e=>{const d=e.data;if(!d||d.source!=='html-viewer-console')return;addConsole(d.type,Array.isArray(d.args)?d.args.join(' '):String(d.args??''))});document.getElementById('clearConsoleBtn').onclick=clearConsole;code.addEventListener('input',()=>{pushHistory(code.value);saveLocal();setStatus('Edited')});document.getElementById('runBtn').onclick=run;document.getElementById('refreshBtn').onclick=run;document.getElementById('clearBtn').onclick=()=>{code.value='';pushHistory('');run()};
-document.getElementById('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(code.value)}catch(e){code.focus();code.select();document.execCommand('copy');window.getSelection()?.removeAllRanges()}setStatus('Copied')};document.getElementById('undoBtn').onclick=()=>{if(historyIndex<=0)return;historyIndex--;restoring=true;code.value=history[historyIndex];restoring=false;saveLocal();setStatus('Undo')};document.getElementById('redoBtn').onclick=()=>{if(historyIndex>=history.length-1)return;historyIndex++;restoring=true;code.value=history[historyIndex];restoring=false;saveLocal();setStatus('Redo')};
-document.getElementById('saveBtn').onclick=()=>{const b=new Blob([code.value],{type:'text/html;charset=utf-8'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='index.html';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);setStatus('Saved')};document.getElementById('fullscreenBtn').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await previewPanel.requestFullscreen()}catch(e){}};viewMode.onchange=()=>setMode(viewMode.value);addEventListener('resize',()=>{if(viewMode.value==='split')setMode('split')});code.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();document.getElementById('saveBtn').click()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='enter'){e.preventDefault();run()}});
-</script></body></html>
+  (function() {
+    // --- DOM references (same as original, but using new container) ---
+    const code = document.getElementById('code');
+    const lineNumbers = document.getElementById('lineNumbers');
+    const preview = document.getElementById('preview');
+    const main = document.getElementById('main');
+    const status = document.getElementById('status');
+    const viewMode = document.getElementById('viewMode');
+    const consoleBody = document.getElementById('consoleBody');
+
+    // new tab elements
+    const tabEditor = document.getElementById('tabEditor');
+    const tabPreview = document.getElementById('tabPreview');
+    const editorTabContent = document.getElementById('editorTabContent');
+    const previewTabContent = document.getElementById('previewTabContent');
+    const tabActions = document.getElementById('tabActions');
+
+    // original panel elements (but we won't use them)
+    const editorPanel = document.getElementById('editorPanel');
+    const previewPanel = document.getElementById('previewPanel');
+
+    // --- state ---
+    let history = [];
+    let historyIndex = -1;
+    let restoring = false;
+    let timer;
+
+    // current tab: 'editor' or 'preview'
+    let currentTab = 'editor';
+
+    function setStatus(x) { status.textContent = x; }
+
+    // --- line numbers ---
+    function updateLineNumbers() {
+      const n = Math.max(1, code.value.split('\n').length);
+      lineNumbers.innerHTML = Array.from({ length: n }, (_, i) => '<span>' + (i + 1) + '</span>').join('');
+    }
+
+    // --- console ---
+    function addConsole(type, text) {
+      if (consoleBody.querySelector('.consoleEmpty')) consoleBody.innerHTML = '';
+      const line = document.createElement('div');
+      line.className = 'consoleLine ' + type;
+      line.textContent = text;
+      consoleBody.appendChild(line);
+      consoleBody.scrollTop = consoleBody.scrollHeight;
+    }
+
+    function clearConsole() {
+      consoleBody.innerHTML = '<div class="consoleEmpty">Console output will appear here.</div>';
+    }
+
+    // --- srcdoc builder (unchanged) ---
+    function buildSrcdoc(src) {
+      const bridge = `<script>(function(){function serialize(v){try{if(typeof v==='string')return v;if(v instanceof Error)return v.stack||v.message;return JSON.stringify(v,(k,val)=>typeof val==='bigint'?val.toString()+'n':val)}catch(e){return String(v)}}function send(type,args){parent.postMessage({source:'html-viewer-console',type:type,args:Array.from(args).map(serialize)},'*')}['log','warn','error'].forEach(type=>{const old=console[type];console[type]=function(){send(type,arguments);old.apply(console,arguments)}});window.addEventListener('error',e=>send('error',[e.error||e.message+' at '+e.filename+':'+e.lineno+':'+e.colno]));window.addEventListener('unhandledrejection',e=>send('error',[e.reason instanceof Error?e.reason:(e.reason??'Unhandled promise rejection')]));})();<\/script>`;
+      const m = src.match(/<head[^>]*>/i);
+      if (m) return src.slice(0, m.index + m[0].length) + bridge + src.slice(m.index + m[0].length);
+      const b = src.match(/<body[^>]*>/i);
+      if (b) return src.slice(0, b.index) + bridge + src.slice(b.index);
+      return bridge + src;
+    }
+
+    // --- history ---
+    function pushHistory(v) {
+      if (restoring || history[historyIndex] === v) return;
+      history = history.slice(0, historyIndex + 1);
+      history.push(v);
+      if (history.length > 100) history.shift();
+      historyIndex = history.length - 1;
+    }
+
+    function saveLocal() {
+      localStorage.setItem('html-viewer-code', code.value);
+    }
+
+    // --- run (render) ---
+    function run() {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        clearConsole();
+        preview.srcdoc = buildSrcdoc(code.value);
+        saveLocal();
+        setStatus('Rendered');
+      }, 60);
+    }
+
+    // --- switch tab (only visual, does not affect mode) ---
+    function showTab(tabName) {
+      currentTab = tabName;
+      // activate tab button
+      tabEditor.classList.toggle('active', tabName === 'editor');
+      tabPreview.classList.toggle('active', tabName === 'preview');
+      // show content
+      editorTabContent.classList.toggle('active', tabName === 'editor');
+      previewTabContent.classList.toggle('active', tabName === 'preview');
+      // update actions in header
+      updateActionsForTab();
+      // if switching to preview, we might want to refresh? not necessarily; but run() is called on demand.
+      // keep status
+    }
+
+    // update the right-side action buttons depending on active tab
+    function updateActionsForTab() {
+      if (currentTab === 'editor') {
+        tabActions.innerHTML = `
+          <button id="undoBtn">Undo</button>
+          <button id="redoBtn">Redo</button>
+          <button id="copyBtn">Copy</button>
+        `;
+        // attach handlers
+        document.getElementById('undoBtn').onclick = undo;
+        document.getElementById('redoBtn').onclick = redo;
+        document.getElementById('copyBtn').onclick = copy;
+      } else {
+        tabActions.innerHTML = `
+          <button id="refreshBtn">Refresh</button>
+          <button id="fullscreenBtn">Fullscreen</button>
+        `;
+        document.getElementById('refreshBtn').onclick = run;
+        document.getElementById('fullscreenBtn').onclick = fullscreenPreview;
+      }
+    }
+
+    // --- undo / redo / copy ---
+    function undo() {
+      if (historyIndex <= 0) return;
+      historyIndex--;
+      restoring = true;
+      code.value = history[historyIndex];
+      restoring = false;
+      saveLocal();
+      updateLineNumbers(); // also update line numbers
+      setStatus('Undo');
+    }
+
+    function redo() {
+      if (historyIndex >= history.length - 1) return;
+      historyIndex++;
+      restoring = true;
+      code.value = history[historyIndex];
+      restoring = false;
+      saveLocal();
+      updateLineNumbers();
+      setStatus('Redo');
+    }
+
+    async function copy() {
+      try {
+        await navigator.clipboard.writeText(code.value);
+      } catch (e) {
+        code.focus();
+        code.select();
+        document.execCommand('copy');
+        window.getSelection()?.removeAllRanges();
+      }
+      setStatus('Copied');
+    }
+
+    // --- fullscreen (preview) ---
+    async function fullscreenPreview() {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await previewTabContent.requestFullscreen(); // request fullscreen on preview container
+      } catch (e) {}
+    }
+
+    // --- view mode (split / editor / preview) – now we only toggle content visibility.
+    // but we have only one panel. we adjust the main flex direction and show/hide accordingly.
+    // Original mode logic: split => both visible; editor => only editor; preview => only preview.
+    // With tabs, we cannot show both simultaneously. So we remap:
+    // - "split" => we show the panel with tabs (both are available via tabs, but only one visible at a time). 
+    //   We'll keep tab system active, but maybe we want to force? However user can switch tabs.
+    //   To mimic "split" we could show both? but we have single box. So we treat "split" as normal tab mode.
+    // - "editor" => force editor tab active, and hide preview tab button? not required; but we can disable switching?
+    //   Simpler: we just set the active tab accordingly and optionally hide the other tab button? 
+    //   But the requirement: "move them to single box with a tab to swich between them" – so tabs always exist.
+    //   The viewMode select should still work as before: 
+    //   We'll interpret: 
+    //   "split" -> show the single panel with tabs (default). Keep current tab.
+    //   "editor" -> force show editor tab, and maybe hide preview tab button? No, keep visible but we can disable? 
+    //   To keep it simple and not break original select, we'll:
+    //     - if mode = 'editor', we set tab to editor and make preview tab button disabled? Or just force.
+    //     - if mode = 'preview', set tab to preview.
+    //   But the original also changed layout (flex direction). We'll ignore that, as it's a single box.
+    //   However we must not break the original behavior completely. We'll just:
+    //   - when viewMode = 'editor', we switch to editor tab and set status? Also we can hide the preview tab? Not needed.
+    //   - when viewMode = 'preview', switch to preview tab.
+    //   - when viewMode = 'split', we allow both tabs (do nothing to tab switching).
+    //   That keeps functionality.
+    function setMode(m) {
+      // m: 'split', 'editor', 'preview'
+      if (m === 'editor') {
+        showTab('editor');
+        // optionally disable preview tab? not required.
+      } else if (m === 'preview') {
+        showTab('preview');
+      } else { // split
+        // keep current tab, but maybe we want to ensure preview is visible? 
+        // In split view originally both were visible. Now we have tabs; we could leave as is.
+        // We'll just keep current tab, but we might want to default to editor if it's preview? Not necessary.
+        // However original split showed both; here we cannot. We'll just leave current tab.
+        // But to make it feel like split, maybe we want to not change.
+        // We'll just ensure tabs are visible.
+      }
+      // adjust main flex direction? not needed for single panel.
+    }
+
+    // --- event listeners ---
+    code.addEventListener('scroll', () => { lineNumbers.scrollTop = code.scrollTop; });
+    code.addEventListener('input', updateLineNumbers);
+
+    // load saved code
+    const saved = localStorage.getItem('html-viewer-code');
+    if (saved !== null) code.value = saved;
+    updateLineNumbers();
+    pushHistory(code.value);
+    setMode('split'); // initial mode
+    run();
+
+    // message listener for console
+    window.addEventListener('message', e => {
+      const d = e.data;
+      if (!d || d.source !== 'html-viewer-console') return;
+      addConsole(d.type, Array.isArray(d.args) ? d.args.join(' ') : String(d.args ?? ''));
+    });
+
+    // clear console button (always in preview tab)
+    document.getElementById('clearConsoleBtn').onclick = clearConsole;
+
+    // editor input -> history and status
+    code.addEventListener('input', () => {
+      pushHistory(code.value);
+      saveLocal();
+      setStatus('Edited');
+    });
+
+    // run button
+    document.getElementById('runBtn').onclick = run;
+
+    // clear button
+    document.getElementById('clearBtn').onclick = () => {
+      code.value = '';
+      pushHistory('');
+      updateLineNumbers();
+      run();
+    };
+
+    // save button
+    document.getElementById('saveBtn').onclick = () => {
+      const b = new Blob([code.value], { type: 'text/html;charset=utf-8' });
+      const u = URL.createObjectURL(b);
+      const a = document.createElement('a');
+      a.href = u;
+      a.download = 'index.html';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 1000);
+      setStatus('Saved');
+    };
+
+    // view mode select
+    viewMode.onchange = () => {
+      setMode(viewMode.value);
+    };
+
+    // tab clicks
+    tabEditor.onclick = () => {
+      showTab('editor');
+      // optionally update viewMode? no, we don't want to mess select
+    };
+    tabPreview.onclick = () => {
+      showTab('preview');
+    };
+
+    // keyboard shortcuts
+    code.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        document.getElementById('saveBtn').click();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'enter') {
+        e.preventDefault();
+        run();
+      }
+    });
+
+    // initial tab actions
+    showTab('editor'); // start with editor tab active (but viewMode split does not force)
+    // but we called setMode('split') earlier which might have changed tab; ensure editor tab.
+    // Actually we call showTab after setMode. Let's make sure tabEditor active.
+    // But setMode('split') did nothing to tab, so we call showTab('editor') now.
+    // However we want to preserve if viewMode was set to preview from local? no.
+    // But we can just force editor as default.
+    showTab('editor');
+
+    // Since we removed original panels, we need to ensure they don't interfere.
+    // They are hidden.
+
+    // resize listener (no longer needed for split, but we keep for compatibility)
+    addEventListener('resize', () => {
+      // if viewMode is 'split', we don't need to do anything because single panel.
+    });
+
+    // expose clearConsole for console button etc. (already)
+    // Also the console clear button is inside preview tab, works.
+  })();
+</script>
+</body>
+</html>
