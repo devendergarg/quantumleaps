@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SVG Pixel Diff Comparator</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #181b24;
+    --border: #2a2f3e;
+    --text: #e6e9f0;
+    --muted: #8b93a7;
+    --accent: #4f8cff;
+    --diff: #ff3b5c;
+    --ok: #2ecc71;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  .controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  input[type="range"] { accent-color: var(--accent); width: 140px; }
+  label { font-size: 13px; color: var(--muted); }
+
+  .upload-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding: 16px 24px;
+  }
+  .dropzone {
+    border: 1.5px dashed var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    text-align: center;
+    background: var(--panel);
+    transition: border-color .15s, background .15s;
+    cursor: pointer;
+    min-height: 140px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .dropzone.dragover { border-color: var(--accent); background: #1c2333; }
+  .dropzone.has-file { border-style: solid; border-color: #3a4157; }
+  .dropzone h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  .dropzone p { margin: 0; font-size: 12px; color: var(--muted); }
+  .file-name { font-size: 12px; color: var(--ok); word-break: break-all; }
+
+  .preview-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding: 0 24px 16px;
+  }
+  .preview-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .preview-card .label {
+    padding: 8px 12px;
+    font-size: 12px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+  }
+  .preview-stage {
+    background:
+      repeating-conic-gradient(#222 0% 25%, #2b2b2b 0% 50%) 50% / 20px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 300px;
+    padding: 12px;
+  }
+  .preview-stage svg, .preview-stage img {
+    max-width: 100%;
+    max-height: 480px;
+    display: block;
+  }
+
+  .diff-section {
+    padding: 0 24px 24px;
+  }
+  .diff-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .diff-header h2 { font-size: 15px; margin: 0; }
+  .stats {
+    display: flex;
+    gap: 16px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .stats strong { color: var(--text); }
+  .diff-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .diff-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+  }
+  .diff-tabs button {
+    background: transparent;
+    color: var(--muted);
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: 10px 16px;
+    font-size: 13px;
+  }
+  .diff-tabs button.active {
+    color: var(--text);
+    border-bottom-color: var(--accent);
+  }
+  .diff-stage {
+    background:
+      repeating-conic-gradient(#222 0% 25%, #2b2b2b 0% 50%) 50% / 20px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 300px;
+    padding: 12px;
+    position: relative;
+  }
+  .diff-stage canvas {
+    max-width: 100%;
+    max-height: 480px;
+    display: block;
+  }
+  .diff-stage .wipe-canvas {
+    position: absolute;
+    top: 12px; left: 12px;
+    max-width: calc(100% - 24px);
+    max-height: 480px;
+    pointer-events: none;
+  }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+  }
+  .slider-row input[type="range"] { flex: 1; }
+  .empty-state {
+    padding: 48px 24px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>SVG Pixel Diff Comparator</h1>
+  <div class="controls">
+    <label>Render scale:
+      <input type="range" id="scaleRange" min="0.5" max="3" step="0.5" value="1">
+      <span id="scaleVal">1×</span>
+    </label>
+    <label>Threshold:
+      <input type="range" id="thresholdRange" min="0" max="100" step="5" value="30">
+      <span id="thresholdVal">30</span>
+    </label>
+    <button id="compareBtn" disabled>Compare</button>
+    <button id="resetBtn" class="secondary">Reset</button>
+  </div>
+</header>
+
+<div class="upload-grid">
+  <div class="dropzone" id="dropA">
+    <h3>Image A</h3>
+    <p>Drop SVG here or click to browse</p>
+    <input type="file" id="fileA" accept=".svg,image/svg+xml" hidden>
+    <div class="file-name" id="nameA"></div>
+  </div>
+  <div class="dropzone" id="dropB">
+    <h3>Image B</h3>
+    <p>Drop SVG here or click to browse</p>
+    <input type="file" id="fileB" accept=".svg,image/svg+xml" hidden>
+    <div class="file-name" id="nameB"></div>
+  </div>
+</div>
+
+<div class="preview-grid">
+  <div class="preview-card">
+    <div class="label"><span>Preview A</span><span id="dimsA"></span></div>
+    <div class="preview-stage" id="stageA"><span style="color:var(--muted);font-size:12px;">No image</span></div>
+  </div>
+  <div class="preview-card">
+    <div class="label"><span>Preview B</span><span id="dimsB"></span></div>
+    <div class="preview-stage" id="stageB"><span style="color:var(--muted);font-size:12px;">No image</span></div>
+  </div>
+</div>
+
+<div class="diff-section hidden" id="diffSection">
+  <div class="diff-header">
+    <h2>Pixel Comparison</h2>
+    <div class="stats">
+      <span>Changed: <strong id="statChanged">–</strong></span>
+      <span>% of pixels: <strong id="statPct">–</strong></span>
+      <span>Max delta: <strong id="statMax">–</strong></span>
+      <span>Render size: <strong id="statSize">–</strong></span>
+    </div>
+  </div>
+  <div class="diff-card">
+    <div class="diff-tabs">
+      <button class="active" data-tab="diff">Difference</button>
+      <button data-tab="wipe">Wipe A / B</button>
+      <button data-tab="side">A vs B</button>
+    </div>
+    <div class="diff-stage" id="diffStage">
+      <canvas id="diffCanvas"></canvas>
+    </div>
+    <div class="slider-row hidden" id="wipeRow">
+      <label>Wipe position</label>
+      <input type="range" id="wipeRange" min="0" max="100" value="50">
+      <span id="wipeVal">50%</span>
+    </div>
+  </div>
+</div>
+
+<div class="empty-state hidden" id="emptyState">Upload two SVGs to compare.</div>
+
+<script>
+const state = {
+  fileA: null, fileB: null,
+  urlA: null, urlB: null,
+  dimA: null, dimB: null,
+  lastResult: null,
+};
+
+const dropA = document.getElementById('dropA');
+const dropB = document.getElementById('dropB');
+const fileA = document.getElementById('fileA');
+const fileB = document.getElementById('fileB');
+const nameA = document.getElementById('nameA');
+const nameB = document.getElementById('nameB');
+const stageA = document.getElementById('stageA');
+const stageB = document.getElementById('stageB');
+const dimsA = document.getElementById('dimsA');
+const dimsB = document.getElementById('dimsB');
+const compareBtn = document.getElementById('compareBtn');
+const resetBtn = document.getElementById('resetBtn');
+const diffSection = document.getElementById('diffSection');
+const diffStage = document.getElementById('diffStage');
+const diffCanvas = document.getElementById('diffCanvas');
+const wipeRow = document.getElementById('wipeRow');
+const wipeRange = document.getElementById('wipeRange');
+const wipeVal = document.getElementById('wipeVal');
+const scaleRange = document.getElementById('scaleRange');
+const scaleVal = document.getElementById('scaleVal');
+const thresholdRange = document.getElementById('thresholdRange');
+const thresholdVal = document.getElementById('thresholdVal');
+const statChanged = document.getElementById('statChanged');
+const statPct = document.getElementById('statPct');
+const statMax = document.getElementById('statMax');
+const statSize = document.getElementById('statSize');
+const emptyState = document.getElementById('emptyState');
+
+function setupDropzone(dropEl, inputEl, onFile) {
+  dropEl.addEventListener('click', () => inputEl.click());
+  inputEl.addEventListener('change', e => {
+    if (e.target.files[0]) onFile(e.target.files[0]);
+  });
+  ['dragenter','dragover'].forEach(ev =>
+    dropEl.addEventListener(ev, e => { e.preventDefault(); dropEl.classList.add('dragover'); })
+  );
+  ['dragleave','drop'].forEach(ev =>
+    dropEl.addEventListener(ev, e => { e.preventDefault(); dropEl.classList.remove('dragover'); })
+  );
+  dropEl.addEventListener('drop', e => {
+    const f = e.dataTransfer.files[0];
+    if (f) onFile(f);
+  });
+}
+
+function loadSvg(file, which) {
+  if (!file.name.toLowerCase().endsWith('.svg') && file.type !== 'image/svg+xml') {
+    alert('Please upload an .svg file.');
+    return;
+  }
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    if (which === 'A') {
+      if (state.urlA) URL.revokeObjectURL(state.urlA);
+      state.fileA = file; state.urlA = url;
+      state.dimA = { w: img.naturalWidth || 300, h: img.naturalHeight || 150 };
+      nameA.textContent = file.name;
+      dimsA.textContent = `${state.dimA.w}×${state.dimA.h}`;
+      dropA.classList.add('has-file');
+      renderPreview(stageA, url);
+    } else {
+      if (state.urlB) URL.revokeObjectURL(state.urlB);
+      state.fileB = file; state.urlB = url;
+      state.dimB = { w: img.naturalWidth || 300, h: img.naturalHeight || 150 };
+      nameB.textContent = file.name;
+      dimsB.textContent = `${state.dimB.w}×${state.dimB.h}`;
+      dropB.classList.add('has-file');
+      renderPreview(stageB, url);
+    }
+    compareBtn.disabled = !(state.fileA && state.fileB);
+    emptyState.classList.add('hidden');
+  };
+  img.onerror = () => alert('Could not load the SVG.');
+  img.src = url;
+}
+
+function renderPreview(stage, url) {
+  stage.innerHTML = '';
+  const img = new Image();
+  img.src = url;
+  img.style.maxWidth = '100%';
+  img.style.maxHeight = '480px';
+  stage.appendChild(img);
+}
+
+setupDropzone(dropA, fileA, f => loadSvg(f, 'A'));
+setupDropzone(dropB, fileB, f => loadSvg(f, 'B'));
+
+scaleRange.addEventListener('input', () => {
+  scaleVal.textContent = scaleRange.value + '×';
+  if (state.lastResult) runCompare();
+});
+thresholdRange.addEventListener('input', () => {
+  thresholdVal.textContent = thresholdRange.value;
+  if (state.lastResult) runCompare();
+});
+
+compareBtn.addEventListener('click', runCompare);
+
+resetBtn.addEventListener('click', () => {
+  if (state.urlA) URL.revokeObjectURL(state.urlA);
+  if (state.urlB) URL.revokeObjectURL(state.urlB);
+  state.fileA = state.fileB = null;
+  state.urlA = state.urlB = null;
+  state.dimA = state.dimB = null;
+  state.lastResult = null;
+  nameA.textContent = ''; nameB.textContent = '';
+  dimsA.textContent = ''; dimsB.textContent = '';
+  dropA.classList.remove('has-file');
+  dropB.classList.remove('has-file');
+  stageA.innerHTML = '<span style="color:var(--muted);font-size:12px;">No image</span>';
+  stageB.innerHTML = '<span style="color:var(--muted);font-size:12px;">No image</span>';
+  compareBtn.disabled = true;
+  fileA.value = ''; fileB.value = '';
+  diffSection.classList.add('hidden');
+  emptyState.classList.remove('hidden');
+});
+
+async function runCompare() {
+  if (!state.urlA || !state.urlB) return;
+  const scale = parseFloat(scaleRange.value);
+  const threshold = parseInt(thresholdRange.value, 10);
+
+  const [imgA, imgB] = await Promise.all([loadImage(state.urlA), loadImage(state.urlB)]);
+
+  const wA = Math.max(1, Math.round((imgA.naturalWidth || 300) * scale));
+  const hA = Math.max(1, Math.round((imgA.naturalHeight || 150) * scale));
+  const wB = Math.max(1, Math.round((imgB.naturalWidth || 300) * scale));
+  const hB = Math.max(1, Math.round((imgB.naturalHeight || 150) * scale));
+
+  const W = Math.max(wA, wB);
+  const H = Math.max(hA, hB);
+
+  const cA = renderToCanvas(imgA, W, H);
+  const cB = renderToCanvas(imgB, W, H);
+
+  const ctxA = cA.getContext('2d');
+  const ctxB = cB.getContext('2d');
+  const dataA = ctxA.getImageData(0, 0, W, H);
+  const dataB = ctxB.getImageData(0, 0, W, H);
+
+  const diff = ctxA.createImageData(W, H);
+  const out = diff.data;
+  let changed = 0;
+  let maxDelta = 0;
+  const total = W * H;
+
+  for (let i = 0; i < total * 4; i += 4) {
+    const dr = Math.abs(dataA.data[i]   - dataB.data[i]);
+    const dg = Math.abs(dataA.data[i+1] - dataB.data[i+1]);
+    const db = Math.abs(dataA.data[i+2] - dataB.data[i+2]);
+    const da = Math.abs(dataA.data[i+3] - dataB.data[i+3]);
+    const delta = Math.max(dr, dg, db, da);
+    if (delta > maxDelta) maxDelta = delta;
+
+    if (delta > threshold) {
+      changed++;
+      // red heatmap: stronger diff = brighter
+      const intensity = Math.min(1, delta / 255);
+      out[i]   = 255;
+      out[i+1] = Math.round(60 * (1 - intensity));
+      out[i+2] = Math.round(90 * (1 - intensity));
+      out[i+3] = Math.round(80 + 175 * intensity);
+    } else {
+      // dim grayscale of A for context
+      const lum = Math.round(0.299*dataA.data[i] + 0.587*dataA.data[i+1] + 0.114*dataA.data[i+2]);
+      const g = Math.round(lum * 0.35);
+      out[i] = g; out[i+1] = g; out[i+2] = g; out[i+3] = 255;
+    }
+  }
+
+  diffCanvas.width = W;
+  diffCanvas.height = H;
+  diffCanvas.getContext('2d').putImageData(diff, 0, 0);
+  diffCanvas.style.maxWidth = '100%';
+  diffCanvas.style.maxHeight = '480px';
+
+  state.lastResult = {
+    W, H, changed, total, maxDelta,
+    cA, cB,
+    pct: (changed / total * 100)
+  };
+
+  statChanged.textContent = changed.toLocaleString() + ' px';
+  statPct.textContent = (changed / total * 100).toFixed(3) + '%';
+  statMax.textContent = maxDelta;
+  statSize.textContent = `${W}×${H}`;
+
+  diffSection.classList.remove('hidden');
+  emptyState.classList.add('hidden');
+  setTab('diff');
+}
+
+function loadImage(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+function renderToCanvas(img, W, H) {
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const iw = img.naturalWidth || 300;
+  const ih = img.naturalHeight || 150;
+  const scale = Math.min(W / iw, H / ih);
+  const dw = iw * scale;
+  const dh = ih * scale;
+  const dx = (W - dw) / 2;
+  const dy = (H - dh) / 2;
+  ctx.drawImage(img, dx, dy, dw, dh);
+  return c;
+}
+
+// Tabs
+const tabButtons = document.querySelectorAll('.diff-tabs button');
+tabButtons.forEach(btn => btn.addEventListener('click', () => setTab(btn.dataset.tab)));
+
+function setTab(tab) {
+  tabButtons.forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  wipeRow.classList.toggle('hidden', tab !== 'wipe');
+  diffStage.innerHTML = '';
+
+  if (!state.lastResult) return;
+  const { W, H, cA, cB } = state.lastResult;
+
+  if (tab === 'diff') {
+    diffStage.appendChild(diffCanvas);
+  } else if (tab === 'wipe') {
+    const base = document.createElement('canvas');
+    base.width = W; base.height = H;
+    base.style.maxWidth = '100%'; base.style.maxHeight = '480px';
+    const bctx = base.getContext('2d');
+    const over = document.createElement('canvas');
+    over.width = W; over.height = H;
+    over.className = 'wipe-canvas';
+    const octx = over.getContext('2d');
+    diffStage.appendChild(base);
+    diffStage.appendChild(over);
+
+    const drawWipe = (pct) => {
+      const split = Math.round(W * pct / 100);
+      bctx.clearRect(0, 0, W, H);
+      bctx.drawImage(cB, 0, 0);
+      bctx.save();
+      bctx.beginPath();
+      bctx.rect(split, 0, W - split, H);
+      bctx.clip();
+      bctx.clearRect(split, 0, W - split, H);
+      bctx.drawImage(cA, split, 0, W - split, H, split, 0, W - split, H);
+      bctx.restore();
+      // line
+      bctx.strokeStyle = '#4f8cff';
+      bctx.lineWidth = Math.max(2, W / 300);
+      bctx.beginPath();
+      bctx.moveTo(split, 0); bctx.lineTo(split, H); bctx.stroke();
+    };
+    const update = () => {
+      wipeVal.textContent = wipeRange.value + '%';
+      drawWipe(parseInt(wipeRange.value, 10));
+    };
+    wipeRange.oninput = update;
+    update();
+  } else if (tab === 'side') {
+    const wrap = document.createElement('div');
+    wrap.style.display = 'flex';
+    wrap.style.gap = '12px';
+    wrap.style.flexWrap = 'wrap';
+    wrap.style.justifyContent = 'center';
+    [['A', cA], ['B', cB]].forEach(([label, c]) => {
+      const col = document.createElement('div');
+      col.style.textAlign = 'center';
+      const cap = document.createElement('div');
+      cap.textContent = label;
+      cap.style.fontSize = '12px';
+      cap.style.color = 'var(--muted)';
+      cap.style.marginBottom = '4px';
+      c.style.maxWidth = '100%';
+      c.style.maxHeight = '440px';
+      col.appendChild(cap);
+      col.appendChild(c);
+      wrap.appendChild(col);
+    });
+    diffStage.appendChild(wrap);
+  }
+}
+</script>
+</body>
+</html>
