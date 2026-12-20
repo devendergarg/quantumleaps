@@ -41,7 +41,6 @@
       height: 41px; flex: none; display: flex; align-items: center;
       padding: 0 9px; border-bottom: 1px solid #e5e7eb;
       font-size: 14px; font-weight: 650;
-      /* we keep the tab bar inside panelhead */
       gap: 4px;
     }
 
@@ -68,7 +67,7 @@
     .actions button { height: 29px; padding: 0 8px; font-size: 12px; }
     .status { font-size: 11px; color: #64748b; margin-left: 7px; }
 
-    /* ---- editor pane (the old editorPanel content) ---- */
+    /* ---- editor pane ---- */
     .editorCodeWrap {
       flex: 1; min-height: 0; display: flex; overflow: hidden;
       background: #fbfbfc;
@@ -89,7 +88,7 @@
       background: #fbfbfc; color: #111827; tab-size: 2;
     }
 
-    /* ---- preview pane (the old previewPanel content) ---- */
+    /* ---- preview pane ---- */
     .previewContainer {
       display: flex; flex-direction: column;
       flex: 1; min-height: 0;
@@ -114,6 +113,9 @@
     .consoleHead button {
       height: 25px; padding: 0 8px; font-size: 11px; margin-left: auto;
       background: #1e293b; color: #e5e7eb; border-color: #475569;
+    }
+    .consoleHead button + button {
+      margin-left: 6px;
     }
     .consoleBody {
       flex: 1; min-height: 0; overflow: auto; padding: 7px 9px;
@@ -141,13 +143,12 @@
       display: flex;
     }
 
-    /* we must hide the old panels completely */
+    /* hide the old panels completely */
     #editorPanel, #previewPanel { display: none; }
 
-    /* ---- responsive (same breakpoints as original, adapted) ---- */
+    /* ---- responsive ---- */
     @media (orientation: landscape) and (max-height: 600px) {
       .main { flex-direction: row; }
-      /* no longer relevant for the old split, but we keep layout sane */
     }
     @media (max-width: 600px) {
       .topbar { padding: 7px; }
@@ -180,17 +181,13 @@
 <!-- One main panel, with tabs -->
 <div class="main" id="main">
   <section class="panel" id="singlePanel">
-    <!-- header with tabs + actions -->
     <div class="panelhead">
       <div class="tab-group">
         <button class="tab-btn active" id="tabEditor">HTML</button>
         <button class="tab-btn" id="tabPreview">Preview</button>
       </div>
       <span class="status" id="status">Ready</span>
-      <!-- actions depend on active tab, we'll swap them via JS -->
-      <div class="actions" id="tabActions">
-        <!-- populated dynamically -->
-      </div>
+      <div class="actions" id="tabActions"></div>
     </div>
 
     <!-- EDITOR TAB content -->
@@ -211,6 +208,7 @@
         <div class="consoleWrap">
           <div class="consoleHead">
             Console
+            <button id="copyConsoleBtn">Copy</button>
             <button id="clearConsoleBtn">Clear</button>
           </div>
           <div class="consoleBody" id="consoleBody">
@@ -222,14 +220,12 @@
   </section>
 </div>
 
-<!-- hidden original panels (kept for compatibility – but not used) -->
-<!-- they must not appear visually -->
+<!-- hidden original panels (kept for compatibility – not used) -->
 <div style="display:none;" id="editorPanel"></div>
 <div style="display:none;" id="previewPanel"></div>
 
 <script>
   (function() {
-    // --- DOM references (same as original, but using new container) ---
     const code = document.getElementById('code');
     const lineNumbers = document.getElementById('lineNumbers');
     const preview = document.getElementById('preview');
@@ -238,35 +234,29 @@
     const viewMode = document.getElementById('viewMode');
     const consoleBody = document.getElementById('consoleBody');
 
-    // new tab elements
     const tabEditor = document.getElementById('tabEditor');
     const tabPreview = document.getElementById('tabPreview');
     const editorTabContent = document.getElementById('editorTabContent');
     const previewTabContent = document.getElementById('previewTabContent');
     const tabActions = document.getElementById('tabActions');
 
-    // original panel elements (but we won't use them)
     const editorPanel = document.getElementById('editorPanel');
     const previewPanel = document.getElementById('previewPanel');
 
-    // --- state ---
     let history = [];
     let historyIndex = -1;
     let restoring = false;
     let timer;
 
-    // current tab: 'editor' or 'preview'
     let currentTab = 'editor';
 
     function setStatus(x) { status.textContent = x; }
 
-    // --- line numbers ---
     function updateLineNumbers() {
       const n = Math.max(1, code.value.split('\n').length);
       lineNumbers.innerHTML = Array.from({ length: n }, (_, i) => '<span>' + (i + 1) + '</span>').join('');
     }
 
-    // --- console ---
     function addConsole(type, text) {
       if (consoleBody.querySelector('.consoleEmpty')) consoleBody.innerHTML = '';
       const line = document.createElement('div');
@@ -280,7 +270,6 @@
       consoleBody.innerHTML = '<div class="consoleEmpty">Console output will appear here.</div>';
     }
 
-    // --- srcdoc builder (unchanged) ---
     function buildSrcdoc(src) {
       const bridge = `<script>(function(){function serialize(v){try{if(typeof v==='string')return v;if(v instanceof Error)return v.stack||v.message;return JSON.stringify(v,(k,val)=>typeof val==='bigint'?val.toString()+'n':val)}catch(e){return String(v)}}function send(type,args){parent.postMessage({source:'html-viewer-console',type:type,args:Array.from(args).map(serialize)},'*')}['log','warn','error'].forEach(type=>{const old=console[type];console[type]=function(){send(type,arguments);old.apply(console,arguments)}});window.addEventListener('error',e=>send('error',[e.error||e.message+' at '+e.filename+':'+e.lineno+':'+e.colno]));window.addEventListener('unhandledrejection',e=>send('error',[e.reason instanceof Error?e.reason:(e.reason??'Unhandled promise rejection')]));})();<\/script>`;
       const m = src.match(/<head[^>]*>/i);
@@ -290,7 +279,6 @@
       return bridge + src;
     }
 
-    // --- history ---
     function pushHistory(v) {
       if (restoring || history[historyIndex] === v) return;
       history = history.slice(0, historyIndex + 1);
@@ -303,7 +291,6 @@
       localStorage.setItem('html-viewer-code', code.value);
     }
 
-    // --- run (render) ---
     function run() {
       clearTimeout(timer);
       timer = setTimeout(() => {
@@ -314,22 +301,15 @@
       }, 60);
     }
 
-    // --- switch tab (only visual, does not affect mode) ---
     function showTab(tabName) {
       currentTab = tabName;
-      // activate tab button
       tabEditor.classList.toggle('active', tabName === 'editor');
       tabPreview.classList.toggle('active', tabName === 'preview');
-      // show content
       editorTabContent.classList.toggle('active', tabName === 'editor');
       previewTabContent.classList.toggle('active', tabName === 'preview');
-      // update actions in header
       updateActionsForTab();
-      // if switching to preview, we might want to refresh? not necessarily; but run() is called on demand.
-      // keep status
     }
 
-    // update the right-side action buttons depending on active tab
     function updateActionsForTab() {
       if (currentTab === 'editor') {
         tabActions.innerHTML = `
@@ -337,7 +317,6 @@
           <button id="redoBtn">Redo</button>
           <button id="copyBtn">Copy</button>
         `;
-        // attach handlers
         document.getElementById('undoBtn').onclick = undo;
         document.getElementById('redoBtn').onclick = redo;
         document.getElementById('copyBtn').onclick = copy;
@@ -351,7 +330,6 @@
       }
     }
 
-    // --- undo / redo / copy ---
     function undo() {
       if (historyIndex <= 0) return;
       historyIndex--;
@@ -359,7 +337,7 @@
       code.value = history[historyIndex];
       restoring = false;
       saveLocal();
-      updateLineNumbers(); // also update line numbers
+      updateLineNumbers();
       setStatus('Undo');
     }
 
@@ -386,88 +364,72 @@
       setStatus('Copied');
     }
 
-    // --- fullscreen (preview) ---
     async function fullscreenPreview() {
       try {
         if (document.fullscreenElement) await document.exitFullscreen();
-        else await previewTabContent.requestFullscreen(); // request fullscreen on preview container
+        else await previewTabContent.requestFullscreen();
       } catch (e) {}
     }
 
-    // --- view mode (split / editor / preview) – now we only toggle content visibility.
-    // but we have only one panel. we adjust the main flex direction and show/hide accordingly.
-    // Original mode logic: split => both visible; editor => only editor; preview => only preview.
-    // With tabs, we cannot show both simultaneously. So we remap:
-    // - "split" => we show the panel with tabs (both are available via tabs, but only one visible at a time). 
-    //   We'll keep tab system active, but maybe we want to force? However user can switch tabs.
-    //   To mimic "split" we could show both? but we have single box. So we treat "split" as normal tab mode.
-    // - "editor" => force editor tab active, and hide preview tab button? not required; but we can disable switching?
-    //   Simpler: we just set the active tab accordingly and optionally hide the other tab button? 
-    //   But the requirement: "move them to single box with a tab to swich between them" – so tabs always exist.
-    //   The viewMode select should still work as before: 
-    //   We'll interpret: 
-    //   "split" -> show the single panel with tabs (default). Keep current tab.
-    //   "editor" -> force show editor tab, and maybe hide preview tab button? No, keep visible but we can disable? 
-    //   To keep it simple and not break original select, we'll:
-    //     - if mode = 'editor', we set tab to editor and make preview tab button disabled? Or just force.
-    //     - if mode = 'preview', set tab to preview.
-    //   But the original also changed layout (flex direction). We'll ignore that, as it's a single box.
-    //   However we must not break the original behavior completely. We'll just:
-    //   - when viewMode = 'editor', we switch to editor tab and set status? Also we can hide the preview tab? Not needed.
-    //   - when viewMode = 'preview', switch to preview tab.
-    //   - when viewMode = 'split', we allow both tabs (do nothing to tab switching).
-    //   That keeps functionality.
     function setMode(m) {
-      // m: 'split', 'editor', 'preview'
       if (m === 'editor') {
         showTab('editor');
-        // optionally disable preview tab? not required.
       } else if (m === 'preview') {
         showTab('preview');
       } else { // split
-        // keep current tab, but maybe we want to ensure preview is visible? 
-        // In split view originally both were visible. Now we have tabs; we could leave as is.
-        // We'll just keep current tab, but we might want to default to editor if it's preview? Not necessary.
-        // However original split showed both; here we cannot. We'll just leave current tab.
-        // But to make it feel like split, maybe we want to not change.
-        // We'll just ensure tabs are visible.
+        // keep current tab
       }
-      // adjust main flex direction? not needed for single panel.
     }
 
-    // --- event listeners ---
     code.addEventListener('scroll', () => { lineNumbers.scrollTop = code.scrollTop; });
     code.addEventListener('input', updateLineNumbers);
 
-    // load saved code
     const saved = localStorage.getItem('html-viewer-code');
     if (saved !== null) code.value = saved;
     updateLineNumbers();
     pushHistory(code.value);
-    setMode('split'); // initial mode
+    setMode('split');
     run();
 
-    // message listener for console
     window.addEventListener('message', e => {
       const d = e.data;
       if (!d || d.source !== 'html-viewer-console') return;
       addConsole(d.type, Array.isArray(d.args) ? d.args.join(' ') : String(d.args ?? ''));
     });
 
-    // clear console button (always in preview tab)
+    document.getElementById('copyConsoleBtn').onclick = async () => {
+      const lines = consoleBody.querySelectorAll('.consoleLine');
+      let text = '';
+      if (lines.length > 0) {
+        text = Array.from(lines).map(l => l.textContent).join('\n');
+      }
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      setStatus('Console copied');
+    };
+
     document.getElementById('clearConsoleBtn').onclick = clearConsole;
 
-    // editor input -> history and status
     code.addEventListener('input', () => {
       pushHistory(code.value);
       saveLocal();
       setStatus('Edited');
     });
 
-    // run button
-    document.getElementById('runBtn').onclick = run;
+    // --- RUN BUTTON: now also switches to preview tab ---
+    document.getElementById('runBtn').onclick = () => {
+      showTab('preview');   // <-- auto-switch to preview
+      run();
+    };
 
-    // clear button
     document.getElementById('clearBtn').onclick = () => {
       code.value = '';
       pushHistory('');
@@ -475,7 +437,6 @@
       run();
     };
 
-    // save button
     document.getElementById('saveBtn').onclick = () => {
       const b = new Blob([code.value], { type: 'text/html;charset=utf-8' });
       const u = URL.createObjectURL(b);
@@ -489,21 +450,17 @@
       setStatus('Saved');
     };
 
-    // view mode select
     viewMode.onchange = () => {
       setMode(viewMode.value);
     };
 
-    // tab clicks
     tabEditor.onclick = () => {
       showTab('editor');
-      // optionally update viewMode? no, we don't want to mess select
     };
     tabPreview.onclick = () => {
       showTab('preview');
     };
 
-    // keyboard shortcuts
     code.addEventListener('keydown', e => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
@@ -511,29 +468,14 @@
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'enter') {
         e.preventDefault();
+        showTab('preview');   // keyboard shortcut also switches to preview
         run();
       }
     });
 
-    // initial tab actions
-    showTab('editor'); // start with editor tab active (but viewMode split does not force)
-    // but we called setMode('split') earlier which might have changed tab; ensure editor tab.
-    // Actually we call showTab after setMode. Let's make sure tabEditor active.
-    // But setMode('split') did nothing to tab, so we call showTab('editor') now.
-    // However we want to preserve if viewMode was set to preview from local? no.
-    // But we can just force editor as default.
     showTab('editor');
 
-    // Since we removed original panels, we need to ensure they don't interfere.
-    // They are hidden.
-
-    // resize listener (no longer needed for split, but we keep for compatibility)
-    addEventListener('resize', () => {
-      // if viewMode is 'split', we don't need to do anything because single panel.
-    });
-
-    // expose clearConsole for console button etc. (already)
-    // Also the console clear button is inside preview tab, works.
+    addEventListener('resize', () => {});
   })();
 </script>
 </body>
