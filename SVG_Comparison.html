@@ -76,7 +76,16 @@
   .dropzone.has-file { border-style: solid; border-color: #3a4157; }
   .dropzone h3 { margin: 0; font-size: 14px; font-weight: 600; }
   .dropzone p { margin: 0; font-size: 12px; color: var(--muted); }
-  .file-name { font-size: 12px; color: var(--ok); word-break: break-all; }
+  .file-info {
+    font-size: 12px;
+    color: var(--ok);
+    word-break: break-all;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    align-items: center;
+  }
+  .file-size { color: var(--muted); font-variant-numeric: tabular-nums; }
 
   .preview-grid {
     display: grid;
@@ -97,7 +106,11 @@
     border-bottom: 1px solid var(--border);
     display: flex;
     justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
   }
+  .preview-card .label .meta { color: var(--muted); }
+  .preview-card .label .meta strong { color: var(--text); font-weight: 600; }
   .preview-stage {
     background:
       repeating-conic-gradient(#222 0% 25%, #2b2b2b 0% 50%) 50% / 20px 20px;
@@ -130,8 +143,11 @@
     gap: 16px;
     font-size: 12px;
     color: var(--muted);
+    flex-wrap: wrap;
   }
   .stats strong { color: var(--text); }
+  .stats .saving { color: var(--ok); }
+  .stats .grow { color: var(--diff); }
   .diff-card {
     background: var(--panel);
     border: 1px solid var(--border);
@@ -217,23 +233,29 @@
     <h3>Image A</h3>
     <p>Drop SVG here or click to browse</p>
     <input type="file" id="fileA" accept=".svg,image/svg+xml" hidden>
-    <div class="file-name" id="nameA"></div>
+    <div class="file-info" id="infoA"></div>
   </div>
   <div class="dropzone" id="dropB">
     <h3>Image B</h3>
     <p>Drop SVG here or click to browse</p>
     <input type="file" id="fileB" accept=".svg,image/svg+xml" hidden>
-    <div class="file-name" id="nameB"></div>
+    <div class="file-info" id="infoB"></div>
   </div>
 </div>
 
 <div class="preview-grid">
   <div class="preview-card">
-    <div class="label"><span>Preview A</span><span id="dimsA"></span></div>
+    <div class="label">
+      <span>Preview A</span>
+      <span class="meta" id="metaA"></span>
+    </div>
     <div class="preview-stage" id="stageA"><span style="color:var(--muted);font-size:12px;">No image</span></div>
   </div>
   <div class="preview-card">
-    <div class="label"><span>Preview B</span><span id="dimsB"></span></div>
+    <div class="label">
+      <span>Preview B</span>
+      <span class="meta" id="metaB"></span>
+    </div>
     <div class="preview-stage" id="stageB"><span style="color:var(--muted);font-size:12px;">No image</span></div>
   </div>
 </div>
@@ -246,6 +268,7 @@
       <span>% of pixels: <strong id="statPct">–</strong></span>
       <span>Max delta: <strong id="statMax">–</strong></span>
       <span>Render size: <strong id="statSize">–</strong></span>
+      <span>File size: <strong id="statFileSize">–</strong></span>
     </div>
   </div>
   <div class="diff-card">
@@ -271,6 +294,7 @@
 const state = {
   fileA: null, fileB: null,
   urlA: null, urlB: null,
+  sizeA: 0, sizeB: 0,
   dimA: null, dimB: null,
   lastResult: null,
 };
@@ -279,12 +303,12 @@ const dropA = document.getElementById('dropA');
 const dropB = document.getElementById('dropB');
 const fileA = document.getElementById('fileA');
 const fileB = document.getElementById('fileB');
-const nameA = document.getElementById('nameA');
-const nameB = document.getElementById('nameB');
+const infoA = document.getElementById('infoA');
+const infoB = document.getElementById('infoB');
 const stageA = document.getElementById('stageA');
 const stageB = document.getElementById('stageB');
-const dimsA = document.getElementById('dimsA');
-const dimsB = document.getElementById('dimsB');
+const metaA = document.getElementById('metaA');
+const metaB = document.getElementById('metaB');
 const compareBtn = document.getElementById('compareBtn');
 const resetBtn = document.getElementById('resetBtn');
 const diffSection = document.getElementById('diffSection');
@@ -301,7 +325,31 @@ const statChanged = document.getElementById('statChanged');
 const statPct = document.getElementById('statPct');
 const statMax = document.getElementById('statMax');
 const statSize = document.getElementById('statSize');
+const statFileSize = document.getElementById('statFileSize');
 const emptyState = document.getElementById('emptyState');
+
+/* ---------- Helpers ---------- */
+
+function fmtBytes(bytes) {
+  if (bytes == null || isNaN(bytes)) return '–';
+  if (bytes < 1024) return bytes + ' B';
+  const kb = bytes / 1024;
+  if (kb < 1024) return kb.toFixed(kb < 10 ? 2 : 1) + ' KB';
+  const mb = kb / 1024;
+  return mb.toFixed(mb < 10 ? 2 : 1) + ' MB';
+}
+
+function fmtSizeDelta(sizeA, sizeB) {
+  if (!sizeA || !sizeB) return '–';
+  const diff = sizeB - sizeA;
+  const pct = (diff / sizeA) * 100;
+  const absStr = fmtBytes(Math.abs(diff));
+  const sign = diff < 0 ? '−' : (diff > 0 ? '+' : '');
+  const pctStr = (pct < 0 ? '−' : (pct > 0 ? '+' : '')) + Math.abs(pct).toFixed(1) + '%';
+  return `${sign}${absStr} (${pctStr})`;
+}
+
+/* ---------- Dropzone ---------- */
 
 function setupDropzone(dropEl, inputEl, onFile) {
   dropEl.addEventListener('click', () => inputEl.click());
@@ -326,30 +374,48 @@ function loadSvg(file, which) {
     return;
   }
   const url = URL.createObjectURL(file);
+  const size = file.size;
   const img = new Image();
   img.onload = () => {
+    const w = img.naturalWidth || 300;
+    const h = img.naturalHeight || 150;
+
     if (which === 'A') {
       if (state.urlA) URL.revokeObjectURL(state.urlA);
       state.fileA = file; state.urlA = url;
-      state.dimA = { w: img.naturalWidth || 300, h: img.naturalHeight || 150 };
-      nameA.textContent = file.name;
-      dimsA.textContent = `${state.dimA.w}×${state.dimA.h}`;
+      state.sizeA = size;
+      state.dimA = { w, h };
+      infoA.innerHTML =
+        `<div>${escapeHtml(file.name)}</div>` +
+        `<div class="file-size">${fmtBytes(size)} · ${w}×${h}</div>`;
+      metaA.innerHTML = `<strong>${fmtBytes(size)}</strong> · ${w}×${h}`;
       dropA.classList.add('has-file');
       renderPreview(stageA, url);
     } else {
       if (state.urlB) URL.revokeObjectURL(state.urlB);
       state.fileB = file; state.urlB = url;
-      state.dimB = { w: img.naturalWidth || 300, h: img.naturalHeight || 150 };
-      nameB.textContent = file.name;
-      dimsB.textContent = `${state.dimB.w}×${state.dimB.h}`;
+      state.sizeB = size;
+      state.dimB = { w, h };
+      infoB.innerHTML =
+        `<div>${escapeHtml(file.name)}</div>` +
+        `<div class="file-size">${fmtBytes(size)} · ${w}×${h}</div>`;
+      metaB.innerHTML = `<strong>${fmtBytes(size)}</strong> · ${w}×${h}`;
       dropB.classList.add('has-file');
       renderPreview(stageB, url);
     }
+
     compareBtn.disabled = !(state.fileA && state.fileB);
     emptyState.classList.add('hidden');
+    updateFileSizeStat();
   };
   img.onerror = () => alert('Could not load the SVG.');
   img.src = url;
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
 }
 
 function renderPreview(stage, url) {
@@ -361,8 +427,25 @@ function renderPreview(stage, url) {
   stage.appendChild(img);
 }
 
+/* ---------- File-size stat in diff header ---------- */
+
+function updateFileSizeStat() {
+  if (!state.sizeA || !state.sizeB) {
+    statFileSize.textContent = '–';
+    statFileSize.className = '';
+    return;
+  }
+  const delta = fmtSizeDelta(state.sizeA, state.sizeB);
+  const diff = state.sizeB - state.sizeA;
+  statFileSize.textContent =
+    `${fmtBytes(state.sizeA)} → ${fmtBytes(state.sizeB)} · ${delta}`;
+  statFileSize.className = diff < 0 ? 'saving' : (diff > 0 ? 'grow' : '');
+}
+
 setupDropzone(dropA, fileA, f => loadSvg(f, 'A'));
 setupDropzone(dropB, fileB, f => loadSvg(f, 'B'));
+
+/* ---------- Controls ---------- */
 
 scaleRange.addEventListener('input', () => {
   scaleVal.textContent = scaleRange.value + '×';
@@ -380,10 +463,11 @@ resetBtn.addEventListener('click', () => {
   if (state.urlB) URL.revokeObjectURL(state.urlB);
   state.fileA = state.fileB = null;
   state.urlA = state.urlB = null;
+  state.sizeA = state.sizeB = 0;
   state.dimA = state.dimB = null;
   state.lastResult = null;
-  nameA.textContent = ''; nameB.textContent = '';
-  dimsA.textContent = ''; dimsB.textContent = '';
+  infoA.innerHTML = ''; infoB.innerHTML = '';
+  metaA.textContent = ''; metaB.textContent = '';
   dropA.classList.remove('has-file');
   dropB.classList.remove('has-file');
   stageA.innerHTML = '<span style="color:var(--muted);font-size:12px;">No image</span>';
@@ -392,7 +476,11 @@ resetBtn.addEventListener('click', () => {
   fileA.value = ''; fileB.value = '';
   diffSection.classList.add('hidden');
   emptyState.classList.remove('hidden');
+  statFileSize.textContent = '–';
+  statFileSize.className = '';
 });
+
+/* ---------- Compare ---------- */
 
 async function runCompare() {
   if (!state.urlA || !state.urlB) return;
@@ -433,14 +521,12 @@ async function runCompare() {
 
     if (delta > threshold) {
       changed++;
-      // red heatmap: stronger diff = brighter
       const intensity = Math.min(1, delta / 255);
       out[i]   = 255;
       out[i+1] = Math.round(60 * (1 - intensity));
       out[i+2] = Math.round(90 * (1 - intensity));
       out[i+3] = Math.round(80 + 175 * intensity);
     } else {
-      // dim grayscale of A for context
       const lum = Math.round(0.299*dataA.data[i] + 0.587*dataA.data[i+1] + 0.114*dataA.data[i+2]);
       const g = Math.round(lum * 0.35);
       out[i] = g; out[i+1] = g; out[i+2] = g; out[i+3] = 255;
@@ -463,6 +549,7 @@ async function runCompare() {
   statPct.textContent = (changed / total * 100).toFixed(3) + '%';
   statMax.textContent = maxDelta;
   statSize.textContent = `${W}×${H}`;
+  updateFileSizeStat();
 
   diffSection.classList.remove('hidden');
   emptyState.classList.add('hidden');
@@ -493,7 +580,8 @@ function renderToCanvas(img, W, H) {
   return c;
 }
 
-// Tabs
+/* ---------- Tabs ---------- */
+
 const tabButtons = document.querySelectorAll('.diff-tabs button');
 tabButtons.forEach(btn => btn.addEventListener('click', () => setTab(btn.dataset.tab)));
 
@@ -530,7 +618,6 @@ function setTab(tab) {
       bctx.clearRect(split, 0, W - split, H);
       bctx.drawImage(cA, split, 0, W - split, H, split, 0, W - split, H);
       bctx.restore();
-      // line
       bctx.strokeStyle = '#4f8cff';
       bctx.lineWidth = Math.max(2, W / 300);
       bctx.beginPath();
